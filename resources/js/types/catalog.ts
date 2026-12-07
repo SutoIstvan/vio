@@ -25,7 +25,13 @@ export type ProductCardData = {
     flavorNotes: FlavorNote[];
     roast: RoastData | null;
     available: boolean;
-    defaultVariant: { id: number; label: string | null; price: number } | null;
+    defaultVariant: {
+        id: number;
+        label: string | null;
+        price: number;
+        /** The grind a quick add uses; null for goods without grinds. */
+        grindId: number | null;
+    } | null;
 };
 
 export type FlavorNote = {

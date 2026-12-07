@@ -31,6 +31,15 @@ return [
     // Appended to titles of the 2nd and further pages of a listing.
     'page_suffix' => ' — сторінка :page',
 
+    'checkout' => [
+        'title' => 'Оформлення замовлення',
+        'confirmation' => 'Замовлення № :number',
+    ],
+
+    'cart' => [
+        'title' => 'Кошик',
+    ],
+
     'search' => [
         'title' => 'Пошук',
         'results' => 'Пошук: :query',

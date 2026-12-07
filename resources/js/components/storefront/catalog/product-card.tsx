@@ -128,12 +128,7 @@ export function ProductCard({
                         onClick={() =>
                             addItem({
                                 variantId: variant.id,
-                                grindId: null,
-                                name: product.name,
-                                description: variant.label ?? '',
-                                price: variant.price,
-                                image: product.image,
-                                url: product.url,
+                                grindId: variant.grindId,
                             })
                         }
                         aria-label={`${t('storefront.catalog.add_to_cart')}: ${product.name}`}

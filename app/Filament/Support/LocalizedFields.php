@@ -144,7 +144,7 @@ class LocalizedFields
         };
     }
 
-    protected static function hryvnias(int $kopecks): string
+    public static function hryvnias(int $kopecks): string
     {
         return $kopecks % 100 === 0
             ? (string) intdiv($kopecks, 100)

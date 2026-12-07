@@ -1,10 +1,12 @@
 <?php
 
 use App\Enums\Locale;
+use App\Enums\ProductType;
 use App\Enums\RoastLevel;
 use App\Models\AttributeValue;
 use App\Models\Category;
 use App\Models\FilterLanding;
+use App\Models\GrindOption;
 use App\Models\Product;
 use App\Models\ProductAttribute;
 use App\Models\ProductVariant;
@@ -269,3 +271,15 @@ test('a product stays out of the listings once all its variants are switched off
 
     $this->get('/kava-v-zernakh')->assertInertia(fn (Assert $page) => $page->where('products.total', 0));
 });
+
+test('a quick add from a card takes the first grind of coffee sold in grinds', function (ProductType $type, bool $withGrind) {
+    $product = Product::factory()->withVariant()->create(['type' => $type]);
+    [$whole, $espresso] = GrindOption::factory(2)->sequence(['position' => 1], ['position' => 2])->create();
+    $product->grindOptions()->attach([$espresso->id, $whole->id]);
+
+    $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+        ->where('products.data.0.defaultVariant.grindId', $withGrind ? $whole->id : null));
+})->with([
+    'beans' => [ProductType::Coffee, true],
+    'drip bags' => [ProductType::Drip, false],
+]);

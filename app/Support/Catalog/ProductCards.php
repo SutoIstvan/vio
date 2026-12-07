@@ -29,7 +29,7 @@ use Illuminate\Database\Eloquent\Collection;
  *     flavorNotes: list<array{label: string, color: string|null}>,
  *     roast: array{label: string, step: int}|null,
  *     available: bool,
- *     defaultVariant: array{id: int, label: string|null, price: int}|null,
+ *     defaultVariant: array{id: int, label: string|null, price: int, grindId: int|null}|null,
  * }
  */
 class ProductCards
@@ -45,6 +45,7 @@ class ProductCards
             'urls',
             'media',
             'activeVariants',
+            'grindOptions',
             'attributeValues' => fn ($query) => $query->whereHas(
                 'productAttribute',
                 fn (Builder $query) => $query->where('code', ProductAttribute::FLAVOR),
@@ -116,6 +117,8 @@ class ProductCards
                 'id' => $default->id,
                 'label' => $default->sizeLabel(),
                 'price' => $default->price,
+                // Quick add from the card takes the first grind, like the product page.
+                'grindId' => $product->type->isGrindable() ? $product->grindOptions->first()?->id : null,
             ],
         ];
     }

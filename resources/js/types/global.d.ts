@@ -1,4 +1,5 @@
 import type { Auth } from '@/types/auth';
+import type { Cart } from '@/types/cart';
 import type { Navigation } from '@/types/catalog';
 import type { Dictionary, Locale } from '@/types/i18n';
 
@@ -18,6 +19,8 @@ declare module '@inertiajs/core' {
             localeUrls: Record<Locale, string>;
             /** Header and footer links in the current language. */
             navigation: Navigation;
+            /** The visitor's cart, priced on every response. */
+            cart: Cart;
             auth: Auth;
             sidebarOpen: boolean;
             [key: string]: unknown;

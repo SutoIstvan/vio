@@ -15,7 +15,7 @@ const navLinkClass =
 export function Header() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
-    const { setIsOpen, itemCount } = useCart();
+    const { setIsOpen, cart } = useCart();
     const { auth, navigation } = usePage().props;
     const { t } = useTrans();
     const localized = useLocalizedRoute();
@@ -92,9 +92,9 @@ export function Header() {
                             aria-label={t('storefront.header.cart')}
                         >
                             <ShoppingBag className="h-5 w-5" />
-                            {itemCount > 0 && (
-                                <span className="absolute -top-0 -right-0 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">
-                                    {itemCount}
+                            {cart.count > 0 && (
+                                <span className="absolute -top-0 -right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">
+                                    {cart.count}
                                 </span>
                             )}
                         </button>

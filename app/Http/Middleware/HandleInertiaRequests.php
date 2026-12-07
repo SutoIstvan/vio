@@ -3,6 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Enums\Locale;
+use App\Support\Cart\CartData;
+use App\Support\Cart\CartPricing;
+use App\Support\Cart\CurrentCart;
 use App\Support\FrontendTranslations;
 use App\Support\Seo\AlternateUrls;
 use App\Support\StorefrontNavigation;
@@ -56,6 +59,11 @@ class HandleInertiaRequests extends Middleware
             // Resolved after the controller ran: it may set the page's
             // language versions (AlternateUrls::set) for the UA / RU switcher.
             'localeUrls' => fn (): array => app(AlternateUrls::class)->forSwitcher(),
+            // Priced anew on every response; free for visitors without a cart.
+            'cart' => fn (): array => CartData::from(
+                app(CartPricing::class)->price(app(CurrentCart::class)->find(), $locale),
+                $locale,
+            ),
             'auth' => [
                 'user' => $request->user(),
             ],

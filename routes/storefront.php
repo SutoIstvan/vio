@@ -1,7 +1,12 @@
 <?php
 
+use App\Http\Controllers\Storefront\CartController;
+use App\Http\Controllers\Storefront\CartItemController;
+use App\Http\Controllers\Storefront\CartPromoCodeController;
 use App\Http\Controllers\Storefront\CatalogController;
+use App\Http\Controllers\Storefront\CheckoutController;
 use App\Http\Controllers\Storefront\HomeController;
+use App\Http\Controllers\Storefront\OrderConfirmationController;
 use App\Http\Controllers\Storefront\SearchController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,3 +30,20 @@ Route::get('shop', [CatalogController::class, 'index'])->name('shop');
 
 Route::get('search', [SearchController::class, 'index'])->middleware('noindex')->name('search');
 Route::get('search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:60,1')->name('search.suggest');
+
+Route::get('cart', CartController::class)->middleware('noindex')->name('cart');
+
+Route::middleware('throttle:60,1')->group(function () {
+    Route::post('cart/items', [CartItemController::class, 'store'])->name('cart.items.store');
+    Route::patch('cart/items/{item}', [CartItemController::class, 'update'])->name('cart.items.update');
+    Route::delete('cart/items/{item}', [CartItemController::class, 'destroy'])->name('cart.items.destroy');
+});
+
+// Few tries a minute: codes must not be guessable by brute force.
+Route::post('cart/promo-code', [CartPromoCodeController::class, 'store'])->middleware('throttle:10,1')->name('cart.promo-code.store');
+Route::delete('cart/promo-code', [CartPromoCodeController::class, 'destroy'])->name('cart.promo-code.destroy');
+
+Route::get('checkout', [CheckoutController::class, 'show'])->middleware('noindex')->name('checkout');
+// Validation errors count too: enough tries to fix a typo, too few for spam.
+Route::post('checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+Route::get('checkout/thank-you/{order}', OrderConfirmationController::class)->middleware('noindex')->name('checkout.confirmation');

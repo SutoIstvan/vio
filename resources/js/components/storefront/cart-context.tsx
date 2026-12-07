@@ -1,114 +1,120 @@
+import { router, usePage } from '@inertiajs/react';
 import { createContext, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { PictureData } from '@/types';
+import { toast } from 'sonner';
+import { localizePath } from '@/lib/i18n';
+import cartRoutes from '@/routes/cart';
+import type { Cart } from '@/types';
 
 /**
- * A cart line. Browser-only until the server-side cart (stage 3) replaces
- * this context; prices are in kopecks like everywhere else.
+ * The cart lives on the server (shared `cart` prop). Every change is a
+ * request that comes back with only the re-priced cart, so prices, stock
+ * and the minimum order are never computed in the browser.
  */
-export interface CartItem {
-    /** Variant and grind: the same coffee in two grinds is two lines. */
-    id: string;
-    variantId: number;
-    grindId: number | null;
-    name: string;
-    /** "250 г · Під еспресо" */
-    description: string;
-    price: number;
-    quantity: number;
-    image: PictureData | null;
-    url: string;
-}
-
-interface CartContextType {
-    items: CartItem[];
-    addItem: (
-        item: Omit<CartItem, 'id' | 'quantity'>,
-        quantity?: number,
-    ) => void;
-    removeItem: (id: string) => void;
-    updateQuantity: (id: string, quantity: number) => void;
-    clearCart: () => void;
+type CartContextType = {
+    cart: Cart;
     isOpen: boolean;
     setIsOpen: (open: boolean) => void;
-    itemCount: number;
-    subtotal: number;
-}
+    /** A change is on its way to the server. */
+    processing: boolean;
+    addItem: (
+        item: { variantId: number; grindId: number | null; quantity?: number },
+        options?: VisitOptions,
+    ) => void;
+    updateQuantity: (lineId: number, quantity: number) => void;
+    removeLine: (lineId: number) => void;
+    applyPromoCode: (code: string, options?: VisitOptions) => void;
+    removePromoCode: () => void;
+};
+
+type VisitOptions = {
+    onSuccess?: () => void;
+    /** Field errors; by default they are shown as a toast. */
+    onError?: (errors: Record<string, string>) => void;
+};
+
+/** Validation errors of cart requests, kept apart from the page's forms. */
+const ERROR_BAG = 'cart';
+
+const CART_PAGE = 'storefront/cart';
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-    const [items, setItems] = useState<CartItem[]>([]);
+    const { props, component } = usePage();
+    const { cart, locale } = props;
+    // The cart page shows the cart itself: no drawer there, and its
+    // suggestions must drop what was just added.
+    const onCartPage = component === CART_PAGE;
     const [isOpen, setIsOpen] = useState(false);
+    const [pending, setPending] = useState(0);
 
-    const addItem = (
-        newItem: Omit<CartItem, 'id' | 'quantity'>,
-        quantity = 1,
+    const send = (
+        method: 'post' | 'patch' | 'delete',
+        url: string,
+        data: Record<string, string | number | null>,
+        options: VisitOptions = {},
     ) => {
-        const id = `${newItem.variantId}:${newItem.grindId ?? 0}`;
+        router.visit(localizePath(url, locale), {
+            method,
+            data,
+            errorBag: ERROR_BAG,
+            only: onCartPage ? ['cart', 'suggestions'] : ['cart'],
+            preserveScroll: true,
+            preserveState: true,
+            // Quick taps on "+" must not cancel each other.
+            async: true,
+            onStart: () => setPending((count) => count + 1),
+            onFinish: () => setPending((count) => count - 1),
+            onSuccess: () => options.onSuccess?.(),
+            onError: (errors) => {
+                if (options.onError) {
+                    options.onError(errors);
 
-        setItems((currentItems) => {
-            const existingItem = currentItems.find((item) => item.id === id);
+                    return;
+                }
 
-            if (existingItem) {
-                return currentItems.map((item) =>
-                    item.id === id
-                        ? { ...item, quantity: item.quantity + quantity }
-                        : item,
+                Object.values(errors).forEach((message) =>
+                    toast.error(message),
                 );
-            }
-
-            return [...currentItems, { ...newItem, id, quantity }];
+            },
         });
-        setIsOpen(true);
     };
 
-    const removeItem = (id: string) => {
-        setItems((currentItems) =>
-            currentItems.filter((item) => item.id !== id),
-        );
-    };
-
-    const updateQuantity = (id: string, quantity: number) => {
-        if (quantity < 1) {
-            removeItem(id);
-
-            return;
-        }
-
-        setItems((currentItems) =>
-            currentItems.map((item) =>
-                item.id === id ? { ...item, quantity } : item,
+    const value: CartContextType = {
+        cart,
+        isOpen,
+        setIsOpen,
+        processing: pending > 0,
+        addItem: ({ variantId, grindId, quantity = 1 }, options = {}) =>
+            send(
+                'post',
+                cartRoutes.items.store().url,
+                {
+                    variant_id: variantId,
+                    grind_option_id: grindId,
+                    quantity,
+                },
+                {
+                    ...options,
+                    onSuccess: () => {
+                        setIsOpen(!onCartPage);
+                        options.onSuccess?.();
+                    },
+                },
             ),
-        );
+        updateQuantity: (lineId, quantity) =>
+            send('patch', cartRoutes.items.update(lineId).url, { quantity }),
+        removeLine: (lineId) =>
+            send('delete', cartRoutes.items.destroy(lineId).url, {}),
+        applyPromoCode: (code, options) =>
+            send('post', cartRoutes.promoCode.store().url, { code }, options),
+        removePromoCode: () =>
+            send('delete', cartRoutes.promoCode.destroy().url, {}),
     };
-
-    const clearCart = () => {
-        setItems([]);
-    };
-
-    const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-    const subtotal = items.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0,
-    );
 
     return (
-        <CartContext.Provider
-            value={{
-                items,
-                addItem,
-                removeItem,
-                updateQuantity,
-                clearCart,
-                isOpen,
-                setIsOpen,
-                itemCount,
-                subtotal,
-            }}
-        >
-            {children}
-        </CartContext.Provider>
+        <CartContext.Provider value={value}>{children}</CartContext.Provider>
     );
 }
 

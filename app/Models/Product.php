@@ -261,6 +261,17 @@ class Product extends Model implements Addressable, HasMedia
     }
 
     /**
+     * Products that list this one as "bought together" (cart suggestions).
+     *
+     * @return BelongsToMany<Product, $this>
+     */
+    public function crossSellOf(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class, 'product_relations', 'related_product_id', 'product_id')
+            ->withPivotValue('type', ProductRelationType::CrossSell->value);
+    }
+
+    /**
      * @return BelongsToMany<Product, $this>
      */
     protected function relatedProducts(ProductRelationType $type): BelongsToMany

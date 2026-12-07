@@ -70,21 +70,14 @@ export default function ProductPage({
         }
 
         addItem(
+            { variantId: variant.id, grindId: grind?.id ?? null, quantity },
             {
-                variantId: variant.id,
-                grindId: grind?.id ?? null,
-                name: product.name,
-                description: [variant.label, grind?.name]
-                    .filter(Boolean)
-                    .join(' · '),
-                price: variant.price,
-                image: product.images[0] ?? null,
-                url: product.url,
+                onSuccess: () => {
+                    setIsAdded(true);
+                    setTimeout(() => setIsAdded(false), 2000);
+                },
             },
-            quantity,
         );
-        setIsAdded(true);
-        setTimeout(() => setIsAdded(false), 2000);
     };
 
     return (
