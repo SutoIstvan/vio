@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Category;
+use App\Models\FilterLanding;
 use App\Models\Page;
+use App\Models\Product;
 
 test('the sitemap index lists every section', function () {
     $this->get('/sitemap.xml')
@@ -54,6 +57,27 @@ test('the cached sitemap is refreshed when a page changes', function () {
     $this->get('/sitemaps/pages.xml')
         ->assertSee(url('nova-adresa'))
         ->assertDontSee(url('stara-adresa'));
+});
+
+test('categories with their landings and products that are for sale have sections of their own', function () {
+    $beans = Category::factory()->create(['slug' => ['uk' => 'kava-v-zernakh']]);
+    FilterLanding::factory()->for($beans)->create(['slug' => ['uk' => 'efiopiia']]);
+    Product::factory()->withVariant()->create(['slug' => ['uk' => 'efiopiia-irhacheffe']]);
+    Product::factory()->create(['slug' => ['uk' => 'bez-variantiv']]);
+
+    $this->get('/sitemap.xml')
+        ->assertSee('<loc>'.url('sitemaps/categories.xml').'</loc>', false)
+        ->assertSee('<loc>'.url('sitemaps/products.xml').'</loc>', false);
+
+    $this->get('/sitemaps/categories.xml')
+        ->assertOk()
+        ->assertSee('<loc>'.url('kava-v-zernakh').'</loc>', false)
+        ->assertSee('<loc>'.url('kava-v-zernakh/efiopiia').'</loc>', false);
+
+    $this->get('/sitemaps/products.xml')
+        ->assertOk()
+        ->assertSee('<loc>'.url('efiopiia-irhacheffe').'</loc>', false)
+        ->assertDontSee(url('bez-variantiv'));
 });
 
 test('an unknown sitemap section is not found', function () {

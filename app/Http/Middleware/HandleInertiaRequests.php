@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Enums\Locale;
 use App\Support\FrontendTranslations;
 use App\Support\Seo\AlternateUrls;
+use App\Support\StorefrontNavigation;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -49,6 +50,9 @@ class HandleInertiaRequests extends Middleware
             // only receives a new dictionary when the language changes.
             'translations' => Inertia::once(fn () => app(FrontendTranslations::class)->for($locale))
                 ->as("translations.{$locale->value}"),
+            // Header and footer links; like the dictionary, sent once per locale.
+            'navigation' => Inertia::once(fn () => app(StorefrontNavigation::class)->for($locale))
+                ->as("navigation.{$locale->value}"),
             // Resolved after the controller ran: it may set the page's
             // language versions (AlternateUrls::set) for the UA / RU switcher.
             'localeUrls' => fn (): array => app(AlternateUrls::class)->forSwitcher(),

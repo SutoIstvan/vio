@@ -1,11 +1,15 @@
 import { Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
+import { useLocalizedRoute } from '@/hooks/use-localized-route';
+import { useTrans } from '@/hooks/use-trans';
 import { shop } from '@/routes';
 
 const HERO_VIDEO = '/video/shop.mp4';
-// 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/f3d8cad2-8091-4809-aac0-eaac74b0be7c-Z4XUCz3CRR7qjaOsoq6rFmbJfIRdgs.mp4';
 
 export function Hero() {
+    const { t } = useTrans();
+    const localized = useLocalizedRoute();
+
     return (
         <section
             className="relative flex min-h-screen items-center overflow-hidden"
@@ -50,7 +54,7 @@ export function Hero() {
                                 animationFillMode: 'forwards',
                             }}
                         >
-                            Natural Skincare
+                            {t('storefront.home.hero.eyebrow')}
                         </span>
                         <h1 className="mb-6 font-serif text-5xl leading-[1.1] text-balance text-black md:text-6xl lg:text-7xl">
                             <span
@@ -60,16 +64,16 @@ export function Hero() {
                                     animationFillMode: 'forwards',
                                 }}
                             >
-                                Glow gently.
+                                {t('storefront.home.hero.title_first')}
                             </span>
                             <span
-                                className="animate-blur-in block text-7xl font-semibold opacity-0 xl:text-9xl"
+                                className="animate-blur-in block font-semibold opacity-0 xl:text-8xl"
                                 style={{
                                     animationDelay: '0.6s',
                                     animationFillMode: 'forwards',
                                 }}
                             >
-                                Naturally you.
+                                {t('storefront.home.hero.title_second')}
                             </span>
                         </h1>
                         <p
@@ -79,8 +83,7 @@ export function Hero() {
                                 animationFillMode: 'forwards',
                             }}
                         >
-                            Discover skincare that breathes with you. Pure
-                            ingredients, gentle rituals, radiant results.
+                            {t('storefront.home.hero.text')}
                         </p>
                         <div
                             className="animate-blur-in flex flex-col justify-center gap-4 opacity-0 sm:flex-row lg:justify-start"
@@ -90,10 +93,10 @@ export function Hero() {
                             }}
                         >
                             <Link
-                                href={shop()}
+                                href={localized(shop())}
                                 className="group vio-transition vio-shadow inline-flex items-center justify-center gap-3 rounded-full bg-primary px-8 py-4 text-sm tracking-wide text-primary-foreground hover:bg-primary/90"
                             >
-                                Shop Now
+                                {t('storefront.home.hero.cta')}
                                 <ArrowRight className="vio-transition h-4 w-4 group-hover:translate-x-1" />
                             </Link>
                         </div>
@@ -104,7 +107,7 @@ export function Hero() {
             {/* Scroll indicator */}
             <div className="absolute bottom-8 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 text-black">
                 <span className="text-xs font-bold tracking-widest uppercase">
-                    Scroll
+                    {t('storefront.home.hero.scroll')}
                 </span>
                 <div className="relative h-12 w-px overflow-hidden bg-foreground/20">
                     <div className="absolute top-0 left-0 h-1/2 w-full animate-pulse bg-foreground/60" />

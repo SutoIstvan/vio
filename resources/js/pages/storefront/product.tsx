@@ -1,390 +1,731 @@
-import { Link } from '@inertiajs/react';
+import { Deferred } from '@inertiajs/react';
 import {
-    Award,
     Check,
     ChevronDown,
-    ChevronLeft,
-    Heart,
-    Leaf,
+    CreditCard,
+    Flame,
     Minus,
     Plus,
-    Recycle,
-    Star,
+    Truck,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
+import type { Crumb } from '@/components/storefront/breadcrumbs';
+import { useCart } from '@/components/storefront/cart-context';
+import { FlavorNotes } from '@/components/storefront/catalog/flavor-notes';
+import { ProductCard } from '@/components/storefront/catalog/product-card';
+import { RoastScale } from '@/components/storefront/catalog/roast-scale';
 import { Footer } from '@/components/storefront/footer';
 import { Header } from '@/components/storefront/header';
-import { home } from '@/routes';
+import { ProductGallery } from '@/components/storefront/product/gallery';
+import { useTrans } from '@/hooks/use-trans';
+import { formatMoney } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import type {
+    FoodInfo,
+    ProductCardData,
+    ProductDetails,
+    VariantData,
+} from '@/types';
 
-type ProductDetails = {
-    id: string;
-    name: string;
-    tagline: string;
-    description: string;
-    price: number;
-    originalPrice: number | null;
-    image: string;
-    sizes: string[];
-    details: string;
-    howToUse: string;
-    ingredients: string;
-    delivery: string;
-};
-
-const DELIVERY =
-    'Free standard shipping on orders over $50. Express shipping available at checkout. All orders ship within 1-2 business days. Returns accepted within 30 days of purchase if product is unused and sealed.';
-
-const products: Record<string, ProductDetails> = {
-    'radiance-serum': {
-        id: 'radiance-serum',
-        name: 'Radiance Serum',
-        tagline: 'Illuminate your natural glow',
-        description:
-            "A lightweight, fast-absorbing serum infused with Vitamin C and botanical extracts. Designed to brighten, even skin tone, and reveal your skin's natural radiance.",
-        price: 68,
-        originalPrice: null,
-        image: '/images/products/serum.jpg',
-        sizes: ['30ml', '50ml'],
-        details:
-            'Our Radiance Serum combines 15% stabilized Vitamin C with rosehip seed oil and sea buckthorn extract. The formula is designed to penetrate deep into the skin, targeting dark spots and uneven tone while protecting against environmental stressors. Suitable for all skin types, this serum is your daily dose of luminosity.',
-        howToUse:
-            'Apply 3-4 drops to cleansed face and neck morning and evening. Gently pat into skin until absorbed. Follow with your favorite Vio moisturizer. For best results, use consistently for 4-6 weeks.',
-        ingredients:
-            'Aqua, Ascorbic Acid (Vitamin C), Rosa Canina Seed Oil, Hippophae Rhamnoides Oil, Glycerin, Niacinamide, Tocopherol (Vitamin E), Ferulic Acid, Aloe Barbadensis Leaf Juice, Citrus Aurantium Dulcis Peel Oil, Lavandula Angustifolia Oil.',
-        delivery: DELIVERY,
-    },
-    'hydra-cream': {
-        id: 'hydra-cream',
-        name: 'Hydra Cream',
-        tagline: 'Deep moisture, lasting comfort',
-        description:
-            'A rich yet lightweight moisturizer that delivers intense hydration without heaviness. Formulated with hyaluronic acid and botanical butters for all-day nourishment.',
-        price: 54,
-        originalPrice: null,
-        image: '/images/products/moisturizer.jpg',
-        sizes: ['50ml', '100ml'],
-        details:
-            'Hydra Cream features multi-weight hyaluronic acid to hydrate at every level of the skin. Shea butter and jojoba oil lock in moisture while squalane provides a silky, non-greasy finish. Perfect for normal to dry skin seeking lasting comfort.',
-        howToUse:
-            'After cleansing and serum, apply a small amount to face and neck. Massage gently in upward motions. Use morning and evening as the final step of your skincare routine.',
-        ingredients:
-            'Aqua, Butyrospermum Parkii Butter, Simmondsia Chinensis Seed Oil, Sodium Hyaluronate, Squalane, Glycerin, Cetearyl Alcohol, Calendula Officinalis Extract, Chamomilla Recutita Extract, Tocopherol.',
-        delivery: DELIVERY,
-    },
-    'gentle-cleanser': {
-        id: 'gentle-cleanser',
-        name: 'Gentle Cleanser',
-        tagline: 'Cleanse without compromise',
-        description:
-            "A soothing botanical wash that removes impurities while respecting your skin's natural balance. Perfect for sensitive skin and daily use.",
-        price: 38,
-        originalPrice: 48,
-        image: '/images/products/cleanser.jpg',
-        sizes: ['150ml', '250ml'],
-        details:
-            'Our Gentle Cleanser uses coconut-derived surfactants that cleanse effectively without stripping. Enriched with chamomile, oat extract, and aloe vera, it calms and soothes as it cleanses. pH-balanced and dermatologist tested for sensitive skin.',
-        howToUse:
-            'Wet face with lukewarm water. Apply a small amount to fingertips and massage onto face in circular motions. Rinse thoroughly. Use morning and evening.',
-        ingredients:
-            'Aqua, Coco-Glucoside, Glycerin, Avena Sativa Kernel Extract, Aloe Barbadensis Leaf Juice, Chamomilla Recutita Extract, Panthenol, Allantoin, Citric Acid, Benzyl Alcohol, Potassium Sorbate.',
-        delivery: DELIVERY,
-    },
-    'renewal-oil': {
-        id: 'renewal-oil',
-        name: 'Renewal Oil',
-        tagline: 'Nourish deeply, glow eternally',
-        description:
-            'A luxurious blend of precious botanical oils that deeply nourish and restore skin overnight. Wake up to softer, more supple skin.',
-        price: 72,
-        originalPrice: null,
-        image: '/images/products/oil.jpg',
-        sizes: ['30ml', '50ml'],
-        details:
-            'Renewal Oil combines argan, rosehip, and marula oils with vitamin E for intensive overnight nourishment. This dry oil absorbs quickly, leaving skin soft without residue. Ideal for mature or dehydrated skin seeking restoration.',
-        howToUse:
-            'Apply 4-6 drops to palms and warm between hands. Press gently onto face and neck as the final step of your evening routine. Can also be mixed with moisturizer for added hydration.',
-        ingredients:
-            'Argania Spinosa Kernel Oil, Rosa Canina Seed Oil, Sclerocarya Birrea Seed Oil, Tocopherol, Rosa Damascena Flower Oil, Lavandula Angustifolia Oil, Helianthus Annuus Seed Oil, Limonene, Linalool.',
-        delivery: DELIVERY,
-    },
-};
-
-const benefits = [
-    { icon: Leaf, label: '100% Natural' },
-    { icon: Heart, label: 'Cruelty-Free' },
-    { icon: Recycle, label: 'Eco-Friendly' },
-    { icon: Award, label: 'Expert Approved' },
-];
-
-type AccordionSection = 'details' | 'howToUse' | 'ingredients' | 'delivery';
-
-export default function Product({ id }: { id: string }) {
-    // Only a few products have full details so far; others fall back.
-    const product = products[id] ?? products['radiance-serum'];
-
-    const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
-    const [quantity, setQuantity] = useState(1);
-    const [openAccordion, setOpenAccordion] = useState<AccordionSection | null>(
-        'details',
-    );
-    const [isAdded, setIsAdded] = useState(false);
-
-    const toggleAccordion = (section: AccordionSection) => {
-        setOpenAccordion(openAccordion === section ? null : section);
+type ProductPageProps = {
+    product: ProductDetails;
+    breadcrumbs: Crumb[];
+    /** Deferred: loaded right after the page renders. */
+    recommendations?: {
+        crossSell: ProductCardData[];
+        similar: ProductCardData[];
     };
+};
 
-    const handleAddToCart = () => {
+export default function ProductPage({
+    product,
+    breadcrumbs,
+    recommendations,
+}: ProductPageProps) {
+    const { t } = useTrans();
+    const { addItem } = useCart();
+    const [variantId, setVariantId] = useState(
+        product.defaultVariantId ?? product.variants[0]?.id ?? null,
+    );
+    const [grindId, setGrindId] = useState(product.grindOptions[0]?.id ?? null);
+    const [quantity, setQuantity] = useState(1);
+    const [isAdded, setIsAdded] = useState(false);
+    const buyButtonRef = useRef<HTMLButtonElement>(null);
+    const buyButtonVisible = useIsVisible(buyButtonRef);
+
+    const variant =
+        product.variants.find((candidate) => candidate.id === variantId) ??
+        null;
+    const grind =
+        product.grindOptions.find((candidate) => candidate.id === grindId) ??
+        null;
+    const canBuy =
+        variant !== null && variant.availability.value !== 'out_of_stock';
+
+    const addToCart = () => {
+        if (!canBuy || variant === null) {
+            return;
+        }
+
+        addItem(
+            {
+                variantId: variant.id,
+                grindId: grind?.id ?? null,
+                name: product.name,
+                description: [variant.label, grind?.name]
+                    .filter(Boolean)
+                    .join(' · '),
+                price: variant.price,
+                image: product.images[0] ?? null,
+                url: product.url,
+            },
+            quantity,
+        );
         setIsAdded(true);
         setTimeout(() => setIsAdded(false), 2000);
     };
 
-    const accordionItems: {
-        key: AccordionSection;
-        title: string;
-        content: string;
-    }[] = [
-        { key: 'details', title: 'Details', content: product.details },
-        { key: 'howToUse', title: 'How to Use', content: product.howToUse },
-        {
-            key: 'ingredients',
-            title: 'Ingredients',
-            content: product.ingredients,
-        },
-        {
-            key: 'delivery',
-            title: 'Delivery & Returns',
-            content: product.delivery,
-        },
-    ];
-
     return (
         <>
-            <main className="min-h-screen">
-                <Header />
+            <Header />
 
-                <div className="pt-28 pb-20">
-                    <div className="mx-auto max-w-7xl px-6 lg:px-8">
-                        {/* Back Link */}
-                        <Link
-                            href={home()}
-                            className="vio-transition mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-                        >
-                            <ChevronLeft className="h-4 w-4" />
-                            Back to Shop
-                        </Link>
+            <main className="pt-28 pb-24">
+                <div className="mx-auto max-w-7xl px-6 lg:px-8">
+                    <Breadcrumbs items={breadcrumbs} />
 
-                        <div className="grid gap-12 lg:grid-cols-2 lg:gap-20">
-                            {/* Product Image */}
-                            <div className="vio-shadow relative aspect-square overflow-hidden rounded-3xl bg-card">
-                                <img
-                                    src={product.image}
-                                    alt={product.name}
-                                    fetchPriority="high"
-                                    className="absolute inset-0 h-full w-full object-cover"
+                    <div className="mt-8 grid gap-12 lg:grid-cols-2 lg:gap-16">
+                        <ProductGallery
+                            images={product.images}
+                            name={product.name}
+                        />
+
+                        <div className="flex flex-col">
+                            <h1 className="mb-3 font-serif text-4xl text-balance text-foreground md:text-5xl">
+                                {product.name}
+                            </h1>
+
+                            {product.profile?.flavorNotes.length ? (
+                                <FlavorNotes
+                                    notes={product.profile.flavorNotes}
+                                    className="mb-5"
                                 />
-                            </div>
+                            ) : null}
 
-                            {/* Product Info */}
-                            <div className="flex flex-col">
-                                {/* Header */}
-                                <div className="mb-8">
-                                    <span className="mb-2 block text-sm tracking-[0.3em] text-primary uppercase">
-                                        Vio Essentials
-                                    </span>
-                                    <h1 className="mb-3 font-serif text-4xl text-foreground md:text-5xl">
-                                        {product.name}
-                                    </h1>
-                                    <p className="mb-4 text-lg text-muted-foreground italic">
-                                        {product.tagline}
-                                    </p>
+                            {product.shortDescription && (
+                                <p className="mb-6 leading-relaxed text-foreground/80">
+                                    {product.shortDescription}
+                                </p>
+                            )}
 
-                                    {/* Rating */}
-                                    <div className="mb-4 flex items-center gap-2">
-                                        <div className="flex">
-                                            {[1, 2, 3, 4, 5].map((star) => (
-                                                <Star
-                                                    key={star}
-                                                    className="h-4 w-4 fill-primary text-primary"
-                                                />
-                                            ))}
-                                        </div>
-                                        <span className="text-sm text-muted-foreground">
-                                            (128 reviews)
-                                        </span>
-                                    </div>
+                            {variant !== null && (
+                                <PriceBlock variant={variant} />
+                            )}
 
-                                    <p className="leading-relaxed text-foreground/80">
-                                        {product.description}
-                                    </p>
-                                </div>
-
-                                {/* Price */}
-                                <div className="mb-8 flex items-center gap-3">
-                                    <span className="text-3xl font-medium text-foreground">
-                                        ${product.price}
-                                    </span>
-                                    {product.originalPrice && (
-                                        <span className="text-xl text-muted-foreground line-through">
-                                            ${product.originalPrice}
-                                        </span>
-                                    )}
-                                </div>
-
-                                {/* Size Selector */}
-                                <div className="mb-6">
-                                    <p className="mb-3 block text-sm font-medium text-foreground">
-                                        Size
-                                    </p>
-                                    <div className="flex gap-3">
-                                        {product.sizes.map((size) => (
+                            {product.variants.length > 1 && (
+                                <fieldset className="mb-6">
+                                    <legend className="mb-3 text-sm font-medium text-foreground">
+                                        {t(
+                                            product.unit === 'ml'
+                                                ? 'storefront.product.volume'
+                                                : 'storefront.product.weight',
+                                        )}
+                                    </legend>
+                                    <div className="flex flex-wrap gap-3">
+                                        {product.variants.map((option) => (
                                             <button
-                                                key={size}
+                                                key={option.id}
                                                 type="button"
                                                 onClick={() =>
-                                                    setSelectedSize(size)
+                                                    setVariantId(option.id)
                                                 }
                                                 aria-pressed={
-                                                    selectedSize === size
+                                                    option.id === variantId
                                                 }
-                                                className={`vio-transition vio-shadow rounded-full px-6 py-3 text-sm ${
-                                                    selectedSize === size
+                                                className={cn(
+                                                    'vio-transition vio-shadow rounded-full px-6 py-3 text-sm',
+                                                    option.id === variantId
                                                         ? 'bg-primary text-primary-foreground'
-                                                        : 'bg-card text-foreground hover:bg-card/80'
-                                                }`}
+                                                        : 'bg-card text-foreground hover:bg-secondary',
+                                                    option.availability
+                                                        .value ===
+                                                        'out_of_stock' &&
+                                                        'line-through opacity-60',
+                                                )}
                                             >
-                                                {size}
+                                                {option.label ?? option.sku}
                                             </button>
                                         ))}
                                     </div>
-                                </div>
+                                </fieldset>
+                            )}
 
-                                {/* Quantity Selector */}
-                                <div className="mb-8">
-                                    <p className="mb-3 block text-sm font-medium text-foreground">
-                                        Quantity
-                                    </p>
-                                    <div className="vio-shadow inline-flex items-center gap-4 rounded-full bg-card px-2 py-2">
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setQuantity(
-                                                    Math.max(1, quantity - 1),
-                                                )
-                                            }
-                                            className="vio-transition flex h-10 w-10 items-center justify-center rounded-full bg-background text-foreground/60 hover:text-foreground"
-                                            aria-label="Decrease quantity"
-                                        >
-                                            <Minus className="h-4 w-4" />
-                                        </button>
-                                        <span className="w-8 text-center font-medium text-foreground">
-                                            {quantity}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setQuantity(quantity + 1)
-                                            }
-                                            className="vio-transition flex h-10 w-10 items-center justify-center rounded-full bg-background text-foreground/60 hover:text-foreground"
-                                            aria-label="Increase quantity"
-                                        >
-                                            <Plus className="h-4 w-4" />
-                                        </button>
-                                    </div>
-                                </div>
+                            {product.grindOptions.length > 0 && (
+                                <GrindSelect
+                                    options={product.grindOptions}
+                                    value={grindId}
+                                    onChange={setGrindId}
+                                />
+                            )}
 
-                                {/* Add to Cart Buttons */}
-                                <div className="mb-10 flex flex-col gap-4 sm:flex-row">
+                            <div className="mb-6">
+                                <p className="mb-3 text-sm font-medium text-foreground">
+                                    {t('storefront.product.quantity')}
+                                </p>
+                                <div className="vio-shadow inline-flex items-center gap-4 rounded-full bg-card p-2">
                                     <button
                                         type="button"
-                                        onClick={handleAddToCart}
-                                        className={`vio-transition vio-shadow inline-flex flex-1 items-center justify-center gap-2 rounded-full px-8 py-4 text-sm tracking-wide ${
-                                            isAdded
-                                                ? 'bg-primary/80 text-primary-foreground'
-                                                : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                                        }`}
-                                    >
-                                        {isAdded ? (
-                                            <>
-                                                <Check className="h-4 w-4" />
-                                                Added to Cart
-                                            </>
-                                        ) : (
-                                            'Add to Cart'
+                                        onClick={() =>
+                                            setQuantity(
+                                                Math.max(1, quantity - 1),
+                                            )
+                                        }
+                                        className="vio-transition flex h-10 w-10 items-center justify-center rounded-full bg-background text-foreground/60 hover:text-foreground"
+                                        aria-label={t(
+                                            'storefront.cart.decrease',
                                         )}
+                                    >
+                                        <Minus className="h-4 w-4" />
                                     </button>
+                                    <span
+                                        className="w-8 text-center font-medium text-foreground"
+                                        aria-live="polite"
+                                    >
+                                        {quantity}
+                                    </span>
                                     <button
                                         type="button"
-                                        className="vio-transition inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-foreground/20 bg-transparent px-8 py-4 text-sm tracking-wide text-foreground hover:bg-foreground/5"
+                                        onClick={() =>
+                                            setQuantity(
+                                                Math.min(99, quantity + 1),
+                                            )
+                                        }
+                                        className="vio-transition flex h-10 w-10 items-center justify-center rounded-full bg-background text-foreground/60 hover:text-foreground"
+                                        aria-label={t(
+                                            'storefront.cart.increase',
+                                        )}
                                     >
-                                        Buy Now
+                                        <Plus className="h-4 w-4" />
                                     </button>
-                                </div>
-
-                                {/* Benefits */}
-                                <div className="mb-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                                    {benefits.map((benefit) => (
-                                        <div
-                                            key={benefit.label}
-                                            className="vio-shadow flex flex-col items-center gap-2 rounded-md bg-transparent p-4"
-                                        >
-                                            <benefit.icon className="h-5 w-5 text-primary" />
-                                            <span className="text-center text-xs text-muted-foreground">
-                                                {benefit.label}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                {/* Accordion */}
-                                <div className="border-t border-border/50">
-                                    {accordionItems.map((item) => (
-                                        <div
-                                            key={item.key}
-                                            className="border-b border-border/50"
-                                        >
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    toggleAccordion(item.key)
-                                                }
-                                                aria-expanded={
-                                                    openAccordion === item.key
-                                                }
-                                                className="flex w-full items-center justify-between py-5 text-left"
-                                            >
-                                                <span className="font-medium text-foreground">
-                                                    {item.title}
-                                                </span>
-                                                <ChevronDown
-                                                    className={`vio-transition h-5 w-5 text-muted-foreground ${
-                                                        openAccordion ===
-                                                        item.key
-                                                            ? 'rotate-180'
-                                                            : ''
-                                                    }`}
-                                                />
-                                            </button>
-                                            <div
-                                                className={`vio-transition overflow-hidden ${
-                                                    openAccordion === item.key
-                                                        ? 'max-h-96 pb-5'
-                                                        : 'max-h-0'
-                                                }`}
-                                            >
-                                                <p className="text-sm leading-relaxed text-muted-foreground">
-                                                    {item.content}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    ))}
                                 </div>
                             </div>
+
+                            <button
+                                ref={buyButtonRef}
+                                type="button"
+                                onClick={addToCart}
+                                disabled={!canBuy}
+                                className={cn(
+                                    'vio-transition vio-shadow mb-4 inline-flex w-full items-center justify-center gap-2 rounded-full px-8 py-4 text-sm tracking-wide text-primary-foreground disabled:cursor-not-allowed disabled:bg-muted-foreground/40',
+                                    isAdded
+                                        ? 'bg-primary/80'
+                                        : 'bg-primary hover:bg-primary/90',
+                                )}
+                            >
+                                {isAdded && <Check className="h-4 w-4" />}
+                                {!canBuy
+                                    ? t('storefront.catalog.out_of_stock')
+                                    : isAdded
+                                      ? t('storefront.product.added')
+                                      : t('storefront.product.add_to_cart')}
+                            </button>
+
+                            {variant !== null && (
+                                <p className="mb-8 text-xs text-muted-foreground">
+                                    {t('storefront.product.sku', {
+                                        sku: variant.sku,
+                                    })}
+                                </p>
+                            )}
+
+                            <DeliveryInfo isCoffee={product.profile !== null} />
                         </div>
                     </div>
-                </div>
 
-                <Footer />
+                    <div className="mt-20 grid gap-12 lg:grid-cols-[1fr_380px] lg:gap-16">
+                        <div className="space-y-12">
+                            {product.description && (
+                                <section>
+                                    <h2 className="mb-5 font-serif text-3xl text-foreground">
+                                        {t('storefront.product.description')}
+                                    </h2>
+                                    <div
+                                        className="vio-prose"
+                                        dangerouslySetInnerHTML={{
+                                            __html: product.description,
+                                        }}
+                                    />
+                                </section>
+                            )}
+
+                            {product.food !== null && (
+                                <FoodInfoSection food={product.food} />
+                            )}
+
+                            {product.brewMethods.length > 0 && (
+                                <section>
+                                    <h2 className="mb-5 font-serif text-3xl text-foreground">
+                                        {t('storefront.product.brew_methods')}
+                                    </h2>
+                                    <ul className="flex flex-wrap gap-2">
+                                        {product.brewMethods.map((method) => (
+                                            <li
+                                                key={method}
+                                                className="rounded-full bg-card px-4 py-2 text-sm text-foreground/80"
+                                            >
+                                                {method}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            )}
+                        </div>
+
+                        <div className="space-y-8">
+                            {product.profile !== null && (
+                                <TasteProfile profile={product.profile} />
+                            )}
+                            {product.facts.length > 0 && (
+                                <Facts
+                                    title={t(
+                                        product.profile !== null
+                                            ? 'storefront.product.origin'
+                                            : 'storefront.product.details',
+                                    )}
+                                    facts={product.facts}
+                                />
+                            )}
+                        </div>
+                    </div>
+
+                    <Deferred
+                        data="recommendations"
+                        fallback={<RecommendationsSkeleton />}
+                    >
+                        <Recommendations
+                            title={t('storefront.product.cross_sell')}
+                            products={recommendations?.crossSell ?? []}
+                        />
+                        <Recommendations
+                            title={t('storefront.product.similar')}
+                            products={recommendations?.similar ?? []}
+                        />
+                    </Deferred>
+                </div>
             </main>
+
+            {/* Mobile: the buy button stays at hand once the main one scrolls away. */}
+            {variant !== null && canBuy && (
+                <div
+                    className={cn(
+                        'vio-transition fixed inset-x-0 bottom-0 z-40 border-t border-border/50 bg-background/95 px-4 py-3 backdrop-blur-md lg:hidden',
+                        buyButtonVisible
+                            ? 'pointer-events-none translate-y-full opacity-0'
+                            : 'translate-y-0 opacity-100',
+                    )}
+                    aria-hidden={buyButtonVisible}
+                >
+                    <div className="flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                            <p className="truncate text-sm text-foreground">
+                                {product.name}
+                            </p>
+                            <p className="text-sm font-medium text-foreground">
+                                {formatMoney(variant.price)}
+                                {variant.label && (
+                                    <span className="font-normal text-muted-foreground">
+                                        {' '}
+                                        · {variant.label}
+                                    </span>
+                                )}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={addToCart}
+                            tabIndex={buyButtonVisible ? -1 : undefined}
+                            className="vio-transition shrink-0 rounded-full bg-primary px-6 py-3 text-sm text-primary-foreground hover:bg-primary/90"
+                        >
+                            {t('storefront.product.add_to_cart')}
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <Footer />
         </>
+    );
+}
+
+/** Whether the element is on screen or below it; true until measured (SSR). */
+function useIsVisible(ref: RefObject<Element | null>): boolean {
+    const [isVisible, setIsVisible] = useState(true);
+
+    useEffect(() => {
+        const element = ref.current;
+
+        if (!element) {
+            return;
+        }
+
+        const observer = new IntersectionObserver(([entry]) =>
+            setIsVisible(
+                entry.isIntersecting || entry.boundingClientRect.top > 0,
+            ),
+        );
+
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, [ref]);
+
+    return isVisible;
+}
+
+function PriceBlock({ variant }: { variant: VariantData }) {
+    const { t } = useTrans();
+    const availability = variant.availability;
+
+    return (
+        <div className="mb-8">
+            <div className="flex flex-wrap items-baseline gap-3">
+                <span className="text-3xl font-medium text-foreground">
+                    {formatMoney(variant.price)}
+                </span>
+                {variant.compareAtPrice !== null && (
+                    <span className="text-xl text-muted-foreground line-through">
+                        {formatMoney(variant.compareAtPrice)}
+                    </span>
+                )}
+                {variant.discountPercent !== null && (
+                    <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-xs text-destructive">
+                        −{variant.discountPercent}%
+                    </span>
+                )}
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span
+                    className={cn(
+                        'inline-flex items-center gap-1.5',
+                        availability.value === 'in_stock' && 'text-primary',
+                        availability.value === 'roast_to_order' &&
+                            'text-amber-700',
+                        availability.value === 'out_of_stock' &&
+                            'text-muted-foreground',
+                    )}
+                >
+                    <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 rounded-full bg-current"
+                    />
+                    {availability.label}
+                </span>
+                {variant.unitPrice !== null && (
+                    <span className="text-muted-foreground">
+                        {t('storefront.product.unit_price', {
+                            price: formatMoney(variant.unitPrice.price),
+                            per: variant.unitPrice.per,
+                        })}
+                    </span>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function GrindSelect({
+    options,
+    value,
+    onChange,
+}: {
+    options: ProductDetails['grindOptions'];
+    value: number | null;
+    onChange: (value: number) => void;
+}) {
+    const { t } = useTrans();
+    const id = useId();
+
+    return (
+        <div className="mb-6">
+            <label
+                htmlFor={id}
+                className="mb-3 block text-sm font-medium text-foreground"
+            >
+                {t('storefront.product.grind')}
+            </label>
+            <div className="relative max-w-sm">
+                <select
+                    id={id}
+                    value={value ?? undefined}
+                    onChange={(event) => onChange(Number(event.target.value))}
+                    className="vio-transition vio-shadow w-full cursor-pointer appearance-none rounded-full bg-card py-3 pr-10 pl-5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                    {options.map((option) => (
+                        <option key={option.id} value={option.id}>
+                            {option.name}
+                        </option>
+                    ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+                {t('storefront.product.grind_hint')}
+            </p>
+        </div>
+    );
+}
+
+function DeliveryInfo({ isCoffee }: { isCoffee: boolean }) {
+    const { t } = useTrans();
+    const rows = [
+        { icon: Truck, text: t('storefront.product.delivery.shipping') },
+        ...(isCoffee
+            ? [{ icon: Flame, text: t('storefront.product.delivery.roast') }]
+            : []),
+        { icon: CreditCard, text: t('storefront.product.delivery.payment') },
+    ];
+
+    return (
+        <section className="rounded-3xl bg-card p-6">
+            <h2 className="mb-4 text-sm font-medium text-foreground">
+                {t('storefront.product.delivery.title')}
+            </h2>
+            <ul className="space-y-3">
+                {rows.map((row) => (
+                    <li
+                        key={row.text}
+                        className="flex items-start gap-3 text-sm text-foreground/80"
+                    >
+                        <row.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        {row.text}
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+function TasteProfile({
+    profile,
+}: {
+    profile: NonNullable<ProductDetails['profile']>;
+}) {
+    const { t } = useTrans();
+
+    return (
+        <section className="vio-shadow rounded-3xl bg-background p-6">
+            <h2 className="mb-5 font-serif text-2xl text-foreground">
+                {t('storefront.product.profile')}
+            </h2>
+
+            <dl className="space-y-4 text-sm">
+                {profile.roast !== null && (
+                    <div className="flex items-center justify-between gap-4">
+                        <dt className="text-muted-foreground">
+                            {t('storefront.product.roast')}
+                        </dt>
+                        <dd className="flex items-center gap-3 text-foreground">
+                            {profile.roast.label}
+                            <RoastScale roast={profile.roast} />
+                        </dd>
+                    </div>
+                )}
+
+                {profile.scaScore !== null && (
+                    <div className="flex items-center justify-between gap-4">
+                        <dt className="text-muted-foreground">
+                            {t('storefront.product.sca')}
+                        </dt>
+                        <dd className="font-medium text-foreground">
+                            {profile.scaScore}
+                        </dd>
+                    </div>
+                )}
+
+                {profile.scales.map((scale) => (
+                    <div
+                        key={scale.key}
+                        className="flex items-center justify-between gap-4"
+                    >
+                        <dt className="text-muted-foreground">
+                            {t(`storefront.product.scales.${scale.key}`)}
+                        </dt>
+                        <dd className="flex items-center gap-1">
+                            <span className="sr-only">{scale.value} / 5</span>
+                            {[1, 2, 3, 4, 5].map((step) => (
+                                <span
+                                    key={step}
+                                    aria-hidden="true"
+                                    className={cn(
+                                        'h-2 w-2 rounded-full',
+                                        step <= scale.value
+                                            ? 'bg-primary'
+                                            : 'bg-border',
+                                    )}
+                                />
+                            ))}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </section>
+    );
+}
+
+function FoodInfoSection({ food }: { food: FoodInfo }) {
+    const { t } = useTrans();
+    const details = [
+        { key: 'storage_conditions', value: food.storageConditions },
+        { key: 'shelf_life', value: food.shelfLife },
+        { key: 'manufacturer', value: food.manufacturer },
+    ].filter(
+        (row): row is { key: string; value: string } => row.value !== null,
+    );
+
+    return (
+        <section>
+            <h2 className="mb-5 font-serif text-3xl text-foreground">
+                {t('storefront.product.food.title')}
+            </h2>
+
+            <div className="space-y-5 leading-relaxed text-foreground/80">
+                {food.ingredients !== null && (
+                    <p>
+                        <span className="font-medium text-foreground">
+                            {t('storefront.product.food.ingredients')}:
+                        </span>{' '}
+                        {food.ingredients}
+                    </p>
+                )}
+                {food.allergens !== null && (
+                    <p>
+                        <span className="font-medium text-foreground">
+                            {t('storefront.product.food.allergens')}:
+                        </span>{' '}
+                        {food.allergens}
+                    </p>
+                )}
+
+                {food.nutrition.length > 0 && (
+                    <table className="w-full max-w-md text-sm">
+                        <caption className="mb-2 text-left font-medium text-foreground">
+                            {t('storefront.product.food.nutrition', {
+                                per: food.nutritionPer,
+                            })}
+                        </caption>
+                        <tbody className="divide-y divide-border/50">
+                            {food.nutrition.map((row) => (
+                                <tr key={row.key}>
+                                    <th
+                                        scope="row"
+                                        className={cn(
+                                            'py-2 text-left font-normal text-muted-foreground',
+                                            (row.key === 'saturated_fat' ||
+                                                row.key === 'sugars') &&
+                                                'pl-4',
+                                        )}
+                                    >
+                                        {t(
+                                            `storefront.product.food.nutrients.${row.key}`,
+                                        )}
+                                    </th>
+                                    <td className="py-2 text-right text-foreground">
+                                        {row.value}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+
+                {details.length > 0 && (
+                    <dl className="space-y-2 text-sm">
+                        {details.map((row) => (
+                            <div key={row.key}>
+                                <dt className="inline font-medium text-foreground">
+                                    {t(`storefront.product.food.${row.key}`)}:
+                                </dt>{' '}
+                                <dd className="inline whitespace-pre-line">
+                                    {row.value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function Facts({
+    title,
+    facts,
+}: {
+    title: string;
+    facts: ProductDetails['facts'];
+}) {
+    const { t } = useTrans();
+
+    return (
+        <section className="rounded-3xl bg-card p-6">
+            <h2 className="mb-5 font-serif text-2xl text-foreground">
+                {title}
+            </h2>
+            <dl className="divide-y divide-border/50 text-sm">
+                {facts.map((fact) => (
+                    <div
+                        key={fact.key}
+                        className="flex justify-between gap-4 py-2.5"
+                    >
+                        <dt className="text-muted-foreground">
+                            {t(`storefront.product.facts.${fact.key}`)}
+                        </dt>
+                        <dd className="text-right text-foreground">
+                            {fact.value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </section>
+    );
+}
+
+function Recommendations({
+    title,
+    products,
+}: {
+    title: string;
+    products: ProductCardData[];
+}) {
+    if (products.length === 0) {
+        return null;
+    }
+
+    return (
+        <section className="mt-20">
+            <h2 className="mb-8 font-serif text-3xl text-foreground">
+                {title}
+            </h2>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                {products.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                ))}
+            </div>
+        </section>
+    );
+}
+
+function RecommendationsSkeleton() {
+    return (
+        <div className="mt-20 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((item) => (
+                <div
+                    key={item}
+                    className="aspect-[3/4] animate-pulse rounded-3xl bg-card"
+                />
+            ))}
+        </div>
     );
 }

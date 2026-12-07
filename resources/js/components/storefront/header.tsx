@@ -7,14 +7,16 @@ import { dashboard, home, login, shop } from '@/routes';
 import { useCart } from './cart-context';
 import { CartDrawer } from './cart-drawer';
 import { LocaleSwitcher } from './locale-switcher';
+import { SearchDialog } from './search-dialog';
 
 const navLinkClass =
     'vio-transition text-sm tracking-wide text-foreground/70 hover:text-foreground';
 
 export function Header() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
     const { setIsOpen, itemCount } = useCart();
-    const { auth } = usePage().props;
+    const { auth, navigation } = usePage().props;
     const { t } = useTrans();
     const localized = useLocalizedRoute();
     const accountHref = auth.user ? dashboard() : login();
@@ -70,6 +72,7 @@ export function Header() {
                         <LocaleSwitcher className="hidden px-2 sm:flex" />
                         <button
                             type="button"
+                            onClick={() => setIsSearchOpen(true)}
                             className="vio-transition p-2 text-foreground/70 hover:text-foreground"
                             aria-label={t('storefront.header.search')}
                         >
@@ -99,17 +102,35 @@ export function Header() {
                 </div>
 
                 <CartDrawer />
+                <SearchDialog
+                    open={isSearchOpen}
+                    onOpenChange={setIsSearchOpen}
+                />
 
                 {/* Mobile Navigation */}
                 <div
                     className={`vio-transition overflow-hidden lg:hidden ${
-                        isMenuOpen ? 'max-h-64 pb-6' : 'max-h-0'
+                        isMenuOpen ? 'max-h-[32rem] pb-6' : 'max-h-0'
                     }`}
                 >
                     <div className="flex flex-col gap-4 border-t border-border/50 pt-4">
                         <Link href={localized(shop())} className={navLinkClass}>
                             {t('storefront.nav.catalog')}
                         </Link>
+                        {navigation.categories.length > 0 && (
+                            <ul className="-mt-1 flex flex-col gap-3 border-l border-border/60 pl-4">
+                                {navigation.categories.map((category) => (
+                                    <li key={category.href}>
+                                        <Link
+                                            href={category.href}
+                                            className={navLinkClass}
+                                        >
+                                            {category.label}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         <Link href={localized(home())} className={navLinkClass}>
                             {t('storefront.nav.about')}
                         </Link>

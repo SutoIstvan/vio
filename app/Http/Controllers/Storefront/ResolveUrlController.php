@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Storefront;
 
 use App\Enums\Locale;
 use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\Contracts\Addressable;
+use App\Models\FilterLanding;
 use App\Models\NotFoundLog;
 use App\Models\Page;
+use App\Models\Product;
 use App\Models\Redirect;
 use App\Models\Url;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +22,7 @@ use function Illuminate\Support\defer;
 /**
  * The route fallback: every GET request no route has matched lands here.
  *
- * 1. `urls` table → the page/product/category, or a 301 from an old or
+ * 1. `urls` table → the page, category, landing or product, or a 301 from an old or
  *    non-lowercase address to the live one;
  * 2. `redirects` table → the manual redirect;
  * 3. otherwise a 404, recorded in `not_found_logs`.
@@ -34,7 +38,7 @@ class ResolveUrlController extends Controller
 
         if ($url !== null) {
             return $url->is_primary && $url->path === $path && $request->path() === Str::lower($request->path())
-                ? $this->show($url)
+                ? $this->show($url, $request)
                 : $this->redirectToLiveUrl($url, $request);
         }
 
@@ -59,10 +63,15 @@ class ResolveUrlController extends Controller
             ->first();
     }
 
-    protected function show(Url $url): Response
+    protected function show(Url $url, Request $request): Response|RedirectResponse
     {
+        $model = $url->urlable;
+
         return match (true) {
-            $url->urlable instanceof Page => app(PageController::class)->show($url->urlable),
+            $model instanceof Page => app(PageController::class)->show($model),
+            $model instanceof Category => app(CatalogController::class)->category($model, $request),
+            $model instanceof FilterLanding => app(CatalogController::class)->landing($model, $request),
+            $model instanceof Product => app(ProductController::class)->show($model),
             default => abort(404),
         };
     }
@@ -75,7 +84,7 @@ class ResolveUrlController extends Controller
     {
         $model = $url->urlable;
 
-        $target = $model instanceof Page
+        $target = $model instanceof Addressable
             ? $model->urlFor($url->locale) ?? $model->urlFor(Locale::default())
             : null;
 

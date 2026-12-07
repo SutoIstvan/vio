@@ -1,0 +1,58 @@
+<?php
+
+// Catalog labels rendered on the server (enums, units) for the storefront
+// and the admin panel. Keep the same keys in lang/ru/catalog.php — a test
+// enforces it.
+
+return [
+    'product_type' => [
+        'coffee' => 'Кава',
+        'drip' => 'Дріп-кава',
+        'capsule' => 'Капсули',
+        'tea' => 'Чай',
+        'accessory' => 'Аксесуар',
+        'bundle' => 'Набір',
+        'grocery' => 'Продукти',
+    ],
+
+    'roast_level' => [
+        'light' => 'Світле',
+        'medium_light' => 'Середньо-світле',
+        'medium' => 'Середнє',
+        'medium_dark' => 'Середньо-темне',
+        'dark' => 'Темне',
+    ],
+
+    'availability' => [
+        'in_stock' => 'В наявності',
+        'roast_to_order' => 'Обсмажимо під замовлення',
+        'out_of_stock' => 'Немає в наявності',
+    ],
+
+    'unit' => [
+        'g' => 'Грами (вага)',
+        'ml' => 'Мілілітри (об\'єм)',
+    ],
+
+    // Net quantity of a pack.
+    'quantity' => [
+        'g' => ':value г',
+        'kg' => ':value кг',
+        'ml' => ':value мл',
+        'l' => ':value л',
+    ],
+
+    // Nutrition facts.
+    'nutrition' => [
+        'kj' => ':value кДж',
+        'kcal' => ':value ккал',
+        'grams' => ':value г',
+    ],
+
+    'altitude' => ':value м',
+
+    // Pseudo-attributes of the catalog filters.
+    'filters' => [
+        'roast' => 'Обсмаження',
+    ],
+];

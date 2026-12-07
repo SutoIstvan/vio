@@ -1,30 +1,16 @@
-import { Droplets, Flower2, Leaf, Sparkles } from 'lucide-react';
+import { Award, CreditCard, Flame, Truck } from 'lucide-react';
 import { useInView } from '@/hooks/use-in-view';
+import { useTrans } from '@/hooks/use-trans';
 
 const badges = [
-    {
-        icon: Leaf,
-        title: 'Organic Certified',
-        description: '100% organic ingredients',
-    },
-    {
-        icon: Droplets,
-        title: 'Natural Extracts',
-        description: 'Pure botanical formulas',
-    },
-    {
-        icon: Sparkles,
-        title: 'Clean Beauty',
-        description: 'No toxic chemicals',
-    },
-    {
-        icon: Flower2,
-        title: 'Vegan Formula',
-        description: 'Plant-powered skincare',
-    },
+    { key: 'roast', icon: Flame },
+    { key: 'delivery', icon: Truck },
+    { key: 'payment', icon: CreditCard },
+    { key: 'specialty', icon: Award },
 ];
 
 export function TrustBadges() {
+    const { t } = useTrans();
     const [sectionRef, isVisible] = useInView();
 
     return (
@@ -36,7 +22,7 @@ export function TrustBadges() {
                 >
                     {badges.map((badge, index) => (
                         <div
-                            key={badge.title}
+                            key={badge.key}
                             className={`rounded-xl border-none bg-background p-6 text-center transition-all duration-700 ease-out lg:p-8 ${
                                 isVisible
                                     ? 'translate-y-0 opacity-100'
@@ -49,10 +35,10 @@ export function TrustBadges() {
                                 strokeWidth={1}
                             />
                             <h3 className="mb-2 font-serif text-2xl text-foreground">
-                                {badge.title}
+                                {t(`storefront.home.badges.${badge.key}.title`)}
                             </h3>
                             <p className="text-sm text-muted-foreground">
-                                {badge.description}
+                                {t(`storefront.home.badges.${badge.key}.text`)}
                             </p>
                         </div>
                     ))}

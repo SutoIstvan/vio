@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Enums\Locale;
+use App\Models\Concerns\HasLocalizedFields;
 use App\Models\Concerns\HasUrls;
+use App\Models\Contracts\Addressable;
 use Carbon\CarbonImmutable;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Translatable\HasTranslations;
 
 /**
  * A content page ("Про нас", "Доставка і оплата", …) in both languages.
@@ -23,10 +24,10 @@ use Spatie\Translatable\HasTranslations;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-class Page extends Model
+class Page extends Model implements Addressable
 {
     /** @use HasFactory<PageFactory> */
-    use HasFactory, HasTranslations, HasUrls;
+    use HasFactory, HasLocalizedFields, HasUrls;
 
     /**
      * @var list<string>
@@ -66,18 +67,6 @@ class Page extends Model
         return [
             'is_published' => 'boolean',
         ];
-    }
-
-    /**
-     * The non-blank value of a translatable attribute in exactly this
-     * locale. Never falls back to Ukrainian: a Russian page must not show
-     * Ukrainian text under a Russian URL.
-     */
-    public function translation(string $attribute, Locale $locale): ?string
-    {
-        $value = $this->getTranslation($attribute, $locale->value, false);
-
-        return is_string($value) && trim($value) !== '' ? $value : null;
     }
 
     /**

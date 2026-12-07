@@ -9,7 +9,9 @@ import {
     DrawerTitle,
 } from '@/components/ui/drawer';
 import { useTrans } from '@/hooks/use-trans';
+import { formatMoney } from '@/lib/format';
 import { useCart } from './cart-context';
+import { ProductImage } from './picture';
 
 export function CartDrawer() {
     const {
@@ -63,10 +65,10 @@ export function CartDrawer() {
                                 <div key={item.id} className="flex gap-4">
                                     {/* Product Image */}
                                     <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                                        <img
-                                            src={item.image}
-                                            alt={item.name}
-                                            loading="lazy"
+                                        <ProductImage
+                                            image={item.image}
+                                            name={item.name}
+                                            sizes="96px"
                                             className="absolute inset-0 h-full w-full object-cover"
                                         />
                                     </div>
@@ -136,7 +138,9 @@ export function CartDrawer() {
                                     {/* Price */}
                                     <div className="text-right">
                                         <p className="font-medium text-foreground">
-                                            ${item.price * item.quantity}
+                                            {formatMoney(
+                                                item.price * item.quantity,
+                                            )}
                                         </p>
                                     </div>
                                 </div>
@@ -151,19 +155,19 @@ export function CartDrawer() {
                         <div className="space-y-2 text-sm">
                             <div className="flex justify-between text-muted-foreground">
                                 <span>{t('storefront.cart.subtotal')}</span>
-                                <span>${subtotal}</span>
+                                <span>{formatMoney(subtotal)}</span>
                             </div>
                             <div className="flex justify-between text-muted-foreground">
                                 <span>{t('storefront.cart.shipping')}</span>
                                 <span>
                                     {shipping === 0
                                         ? t('storefront.cart.shipping_free')
-                                        : `${shipping}`}
+                                        : formatMoney(shipping)}
                                 </span>
                             </div>
                             <div className="flex justify-between border-t border-border/50 pt-2 text-base font-medium text-foreground">
                                 <span>{t('storefront.cart.total')}</span>
-                                <span>${total}</span>
+                                <span>{formatMoney(total)}</span>
                             </div>
                         </div>
 

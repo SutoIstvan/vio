@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Category;
+use App\Models\FilterLanding;
 use App\Models\Page;
+use App\Models\Product;
 use App\Support\Seo\AlternateUrls;
 use App\Support\Seo\HreflangTags;
 use Carbon\CarbonImmutable;
@@ -39,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
         // Short, rename-proof type names in polymorphic columns (urls.urlable_type).
         Relation::morphMap([
             'page' => Page::class,
+            'category' => Category::class,
+            'filter_landing' => FilterLanding::class,
+            'product' => Product::class,
         ]);
     }
 

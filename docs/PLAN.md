@@ -1,5 +1,6 @@
 # Vio — интернет-магазин кофе (Украина). Полный план разработки
 
+> Основной товар — **кофе**; рядом — продукты: шоколад и сладости, сыры и сливочное масло, растительные масла (оливковое), макароны и крупы, консервы (тунец, оливки). Всё фасованное, с фиксированным весом/объёмом (без развеса).
 > Основной язык — **украинский** (корень сайта), дополнительный — **русский** (`/ru/`).
 > Цель всех решений — продажи: SEO на двух языках, быстрая загрузка, минимум трения в корзине и оформлении.
 > Домен в примерах — `vio.ua` (заменить на реальный).
@@ -327,16 +328,21 @@ Route::fallback(ResolveUrlController::class);                       // стра�
 categories           id, parent_id, position, is_active, show_in_menu, image,
                      name{uk,ru}, h1{uk,ru}, description{uk,ru}, seo_text{uk,ru},
                      meta_title{uk,ru}, meta_description{uk,ru}, timestamps
-products             id, type (coffee|drip|capsule|tea|accessory|bundle), is_active, is_featured,
-                     published_at, position, primary_category_id,
+products             id, type (coffee|drip|capsule|tea|accessory|bundle|grocery), unit (g|ml),
+                     is_active, is_featured, published_at, position, primary_category_id,
                      name{uk,ru}, short_description{uk,ru}, description{uk,ru}, h1{uk,ru},
                      meta_title{uk,ru}, meta_description{uk,ru},
                      -- кофейный профиль:
                      origin_country_id, region{uk,ru}, farm, altitude_min, altitude_max,
                      variety{uk,ru}, processing_id, roast_level (enum), sca_score (decimal),
                      acidity, body, sweetness, bitterness (tinyint 1–5),
+                     -- информация о пищевом продукте (все типы, кроме аксессуаров):
+                     ingredients{uk,ru}, allergens{uk,ru}, nutrition (json на 100 г/мл: кДж, ккал,
+                     жиры, насыщенные, углеводы, сахара, белки, соль), storage_conditions{uk,ru},
+                     shelf_life{uk,ru}, manufacturer{uk,ru} (производитель/импортёр с адресом),
                      rating_avg, reviews_count (денормализация), timestamps, soft deletes
-product_variants     id, product_id, sku (unique), barcode, weight_grams (250/500/1000),
+product_variants     id, product_id, sku (unique), barcode (EAN → gtin в JSON-LD),
+                     net_quantity (в unit товара: 250 г, 500 мл, 1000 г…),
                      price (int, копейки), compare_at_price, cost_price,
                      stock_qty, track_stock, availability (in_stock|roast_to_order|out_of_stock),
                      shipping_weight_grams, is_default, is_active, position
@@ -345,7 +351,7 @@ product_grind_option product_id, grind_option_id        (какие помолы
 category_product     category_id, product_id, position
 attributes           id, code, type (select|multiselect), is_filterable, is_landing_allowed, name{uk,ru}, position
 attribute_values     id, attribute_id, slug{uk,ru}, value{uk,ru}, color (для нот вкуса), position
-product_attribute_value  product_id, attribute_value_id   (страна, обработка, методы заваривания, ноты вкуса, …)
+product_attribute_value  product_id, attribute_value_id   (страна, обработка, методы заваривания, ноты вкуса, бренд, …)
 filter_landings      id, category_id, attribute_value_ids (json), h1/title/description/seo_text {uk,ru}, is_active
 product_relations    product_id, related_id, type (related|cross_sell|upsell)
 media                (spatie) — фото товаров/категорий/статей; alt{uk,ru} в custom_properties
@@ -354,7 +360,8 @@ reviews              id, product_id, user_id?, order_id?, author_name, rating, b
 stock_notifications  id, product_variant_id, email|phone, locale, notified_at
 ```
 
-> Помол — **не вариант**, а опция позиции заказа: склад один и тот же, цена одна. Вариант = вес.
+> Помол — **не вариант**, а опция позиции заказа: склад один и тот же, цена одна. Вариант = фасовка (вес или объём).
+> Продукты — один тип `grocery`; шоколад, сыры, масла и т. д. различаются **категориями** и характеристиками (бренд, страна, свои атрибуты), а не типами. Тип управляет только формой и блоками страницы: профиль кофе и помол — для кофе, «Склад і харчова цінність» — для всего съедобного, «обжарим под заказ» — только кофе.
 
 ### SEO
 
@@ -381,8 +388,8 @@ orders               id, number (публичный, с 10001), uuid (для URL
                      ttn, ttn_ref, np_status_code, np_status_text, np_status_updated_at,
                      utm_source, utm_medium, utm_campaign, gclid, fbclid, referrer, ip, user_agent,
                      analytics_sent_at, paid_at, shipped_at, delivered_at, cancelled_at, timestamps
-order_items          id, order_id, product_variant_id?, product_name{uk,ru} (snapshot), sku, weight_grams,
-                     grind_name (snapshot), unit_price, quantity, total
+order_items          id, order_id, product_variant_id?, product_name{uk,ru} (snapshot), sku,
+                     size_label (snapshot: «250 г», «1 л»), grind_name (snapshot), unit_price, quantity, total
 order_status_history id, order_id, from_status, to_status, comment, user_id?, created_at
 order_notes          id, order_id, user_id, body, is_internal, created_at
 payments             id, order_id, provider ('liqpay'), provider_order_id (VIO-10234-1), provider_payment_id,
@@ -431,6 +438,11 @@ activity_log         (spatie)
 - **Кава в капсулах** (сумісні з Nespresso)
 - **Чай**
 - **Аксесуари** (V60, фільтри, кавомолки, турки)
+- **Шоколад і солодощі**
+- **Сири та вершкове масло** (фасовані; швидкопсувні — див. раздел 9)
+- **Олія** → Оливкова олія (продаётся в мл: 500 мл / 1 л, цена за 100 мл)
+- **Макарони та крупи**
+- **Консерви** → Тунець, Оливки та маслини
 - **Подарункові набори**
 - **Опт / HoReCa** — отдельная лендинг-страница с формой заявки (B2B — крупные чеки)
 
@@ -455,7 +467,8 @@ activity_log         (spatie)
 - Наличие: «В наявності» / «Обсмажимо під замовлення — відправка {дата}».
 - **Блок доставки**: «Замовте до 15:00 — відправимо сьогодні», «Нова пошта 1–2 дні», «Безкоштовна доставка від 1000 ₴», «Оплата карткою або при отриманні».
 - **Профиль вкуса**: шкалы кислотність / тіло / солодкість / гіркота (1–5), ноты вкуса с цветами, SCA-оценка.
-- **Факты происхождения** (таблица): країна, регіон, ферма, висота, сорт, обробка, обсмаження.
+- **Факты происхождения** (таблица): бренд, країна, регіон, ферма, висота, сорт, обробка, обсмаження.
+- **Склад і харчова цінність** (все съедобные товары, если заполнено): склад, алергени, таблица харчової цінності на 100 г/мл, умови зберігання, термін придатності, виробник/імпортер — обязательная информация до покупки (раздел 18).
 - Методы заваривания — иконки + ссылки на гайды блога.
 - Описание (rich-text), отзывы (с фото, «Перевірена покупка», ответ магазина), форма отзыва.
 - «З цим купують» (кросс-сейл: дрипы, фильтры), «Схожі», «Ви переглядали» (localStorage).
@@ -622,7 +635,8 @@ resources/js/
 ### Создание ТТН (из админки, одиночно и пакетно)
 
 - Отправитель (из настроек): `Sender`, `CitySender`, `SenderAddress`, `ContactSender`, `SendersPhone`.
-- Параметры: `ServiceType` (WarehouseWarehouse / WarehouseDoors; для почтомата — отделение-почтомат + обязательные габариты `OptionsSeat`), `CargoType=Parcel`, вес (сумма `shipping_weight_grams` позиций), габариты по умолчанию из настроек, `Cost` (объявленная стоимость = сумма заказа), `Description` («Кава»), `PayerType` (Recipient или Sender при бесплатной доставке), `PaymentMethod`.
+- Параметры: `ServiceType` (WarehouseWarehouse / WarehouseDoors; для почтомата — отделение-почтомат + обязательные габариты `OptionsSeat`), `CargoType=Parcel`, вес (сумма `shipping_weight_grams` позиций), габариты по умолчанию из настроек, `Cost` (объявленная стоимость = сумма заказа), `Description` («Кава» / «Продукти харчування»), `PayerType` (Recipient или Sender при бесплатной доставке), `PaymentMethod`.
+- **Продукты**: стекло (оливковое масло, оливки) — отметка «крихке» и упаковка; **сыры и сливочное масло** — скоропортящиеся: термопакет/хладоэлементы, в жару — ограничения (только отделение, не почтомат; или пауза продаж). Нужен признак товара «потребує холоду» и правила доставки — решить на этапе 4 (вопрос владельцу, раздел 23).
 - **Наложенный платёж**: `BackwardDeliveryData` (`PayerType=Recipient`, `CargoType=Money`, `RedeliveryString=сумма`) или **«Контроль оплати»** (`AfterpaymentOnGoodsCost`, дешевле, нужен договор с НП) — выбор в настройках.
 - После создания: сохранить `ttn`, `ttn_ref`, статус заказа → «Відправлено», событие `OrderShipped` → SMS/Viber/email клиенту с номером и ссылкой отслеживания.
 
@@ -743,7 +757,7 @@ $signature = base64_encode(sha1($privateKey.$data.$privateKey, true));
 
 - Laravel Scout, старт — драйвер `database` (без доп. инфраструктуры), при росте каталога / для опечаток — **Meilisearch** (смена конфига).
 - Индексируем **оба языка в одной записи**: `name_uk`, `name_ru`, `sku`, страна, ноты вкуса, категории → русский запрос находит товар на украинской странице и наоборот.
-- Синонимы (редактируются в админке): кава=кофе, зерно=зерна=зернах, мелена=молотый, еспресо=эспрессо=espresso, ефіопія=эфиопия=ethiopia, турка=джезва, дріп=дрип=drip.
+- Синонимы (редактируются в админке): кава=кофе, зерно=зерна=зернах, мелена=молотый, еспресо=эспрессо=espresso, ефіопія=эфиопия=ethiopia, турка=джезва, дріп=дрип=drip; продукты: олія=масло (по-русски «масло» — и олія, и вершкове масло), оливки=маслини=маслины, макарони=макароны=паста, тунець=тунец=tuna.
 - Исправление раскладки (`rfdf` → `кава`) и транслита (`kava` → `кава`).
 - Автокомплит в шапке (debounce 200 мс): товары с фото и ценой, категории, статьи; Enter → `/search?q=` (noindex, follow).
 - Логирование запросов без результатов → отчёт в админке (идеи для ассортимента и SEO).
@@ -935,6 +949,7 @@ $signature = base64_encode(sha1($privateKey.$data.$privateKey, true));
 - [ ] Цены в гривнах, финальная цена видна до оформления, условия доставки до подтверждения заказа.
 - [ ] Cookie-баннер / согласие на аналитику.
 - [ ] Маркировка продукции на фото/в описании (состав, вес нетто, срок годности, дата обжарки, производитель).
+- [ ] **Информация о пищевых продуктах при продаже онлайн** (Закон «Про інформацію для споживачів щодо харчових продуктів»): обязательные сведения — назва, склад, алергени, кількість нетто, умови зберігання, харчова цінність, виробник/імпортер, країна походження — должны быть доступны **до покупки** (на сайте), дата придатності — при доставке. Поля и блок на странице товара уже есть (этап 2) — заполнить по этикеткам и сверить перечень с юристом.
 
 ---
 
@@ -1009,11 +1024,13 @@ $signature = base64_encode(sha1($privateKey.$data.$privateKey, true));
 
 ### Этап 2 — Каталог (недели 3–4)
 
-- [ ] Миграции и модели каталога, enum-ы, фабрики и сидеры с реальными кофейными данными (UA+RU)
-- [ ] Filament: товары (все вкладки), варианты, категории (дерево), атрибуты, помолы, SEO-посадочные, импорт/экспорт
-- [ ] Страницы категории (фильтры, сортировка, пагинация, посадочные), товара, главной — из БД, адаптация компонентов Boty под кофе
-- [ ] Медиа-конверсии AVIF/WebP, адаптивные картинки
-- [ ] Поиск (Scout + синонимы + раскладка), автокомплит
+- [x] Миграции и модели каталога, enum-ы, фабрики и сидеры с реальными кофейными данными (UA+RU)
+- [x] Filament: товары (все вкладки), варианты, категории (дерево), атрибуты, помолы, SEO-посадочные, импорт/экспорт (цены и остатки вариантов по артикулу, CSV/XLSX через очередь)
+- [x] Страницы категории (фильтры, сортировка, пагинация, посадочные), товара, главной — из БД, адаптация компонентов Boty под кофе
+- [x] Медиа-конверсии AVIF/WebP, адаптивные картинки (конверсии в очереди — на проде нужен воркер, этап 8)
+- [x] Поиск (синонимы + раскладка + транслит + основы слов), автокомплит. Отклонение от §12: вместо Scout — свой `ProductSearch` (LIKE по `products.search_text`, оба языка); Scout + Meilisearch — когда каталог вырастет
+- [x] Продукты рядом с кофе: тип `grocery`, фасовка в г или мл (`unit` + `net_quantity`, цена за 100 г/мл), вкладка «Склад і харчова цінність» и блок на странице товара, характеристика «Бренд» (+ `brand`/`gtin` в JSON-LD), «обжарим под заказ» только для кофе, категории и демо-товары в сидере, синонимы поиска
+- [ ] Отложено: синонимы в админке (пока константа `SearchQuery::SYNONYMS`), журнал запросов без результатов, статьи в автокомплите (появятся с блогом)
 
 ### Этап 3 — Корзина и checkout (недели 5–6)
 
@@ -1113,3 +1130,4 @@ $signature = base64_encode(sha1($privateKey.$data.$privateKey, true));
 8. Кто пишет и вычитывает тексты на UA и RU?
 9. Хостинг: Laravel Cloud или VPS + Forge?
 10. SMS/Viber-провайдер (TurboSMS / AlphaSMS) и email-провайдер?
+11. Сыры и сливочное масло: как отправлять летом (термопакет, хладоэлементы, только отделения, пауза продаж в жару)? Кто импортёр продуктов — указывается в карточке товара.

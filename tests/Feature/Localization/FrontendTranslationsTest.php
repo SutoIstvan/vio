@@ -24,6 +24,15 @@ test('server-side seo strings have the same keys in both languages', function ()
         ->and(array_values(array_diff($ru, $uk)))->toBe([], 'Missing in lang/uk/seo.php');
 });
 
+test('catalog labels have the same keys in both languages', function () {
+    $uk = array_keys(Arr::dot(trans('catalog', locale: 'uk')));
+    $ru = array_keys(Arr::dot(trans('catalog', locale: 'ru')));
+
+    expect($uk)->not->toBeEmpty()
+        ->and(array_values(array_diff($uk, $ru)))->toBe([], 'Missing in lang/ru/catalog.php')
+        ->and(array_values(array_diff($ru, $uk)))->toBe([], 'Missing in lang/uk/catalog.php');
+});
+
 test('no translation is left empty', function (Locale $locale) {
     $empty = array_keys(array_filter(
         app(FrontendTranslations::class)->for($locale),

@@ -57,6 +57,8 @@ class AdminPanelProvider extends PanelProvider
                 isRequired: fn (): bool => app()->isProduction(),
             )
             ->brandName('Vio')
+            // "Import finished" / "export ready" messages of the catalog CSV tools.
+            ->databaseNotifications()
             ->favicon(asset('favicon.svg'))
             ->font('Manrope')
             ->colors([

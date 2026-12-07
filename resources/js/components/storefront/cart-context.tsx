@@ -1,18 +1,31 @@
 import { createContext, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { PictureData } from '@/types';
 
+/**
+ * A cart line. Browser-only until the server-side cart (stage 3) replaces
+ * this context; prices are in kopecks like everywhere else.
+ */
 export interface CartItem {
+    /** Variant and grind: the same coffee in two grinds is two lines. */
     id: string;
+    variantId: number;
+    grindId: number | null;
     name: string;
+    /** "250 г · Під еспресо" */
     description: string;
     price: number;
     quantity: number;
-    image: string;
+    image: PictureData | null;
+    url: string;
 }
 
 interface CartContextType {
     items: CartItem[];
-    addItem: (item: Omit<CartItem, 'quantity'>) => void;
+    addItem: (
+        item: Omit<CartItem, 'id' | 'quantity'>,
+        quantity?: number,
+    ) => void;
     removeItem: (id: string) => void;
     updateQuantity: (id: string, quantity: number) => void;
     clearCart: () => void;
@@ -28,21 +41,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const [items, setItems] = useState<CartItem[]>([]);
     const [isOpen, setIsOpen] = useState(false);
 
-    const addItem = (newItem: Omit<CartItem, 'quantity'>) => {
+    const addItem = (
+        newItem: Omit<CartItem, 'id' | 'quantity'>,
+        quantity = 1,
+    ) => {
+        const id = `${newItem.variantId}:${newItem.grindId ?? 0}`;
+
         setItems((currentItems) => {
-            const existingItem = currentItems.find(
-                (item) => item.id === newItem.id,
-            );
+            const existingItem = currentItems.find((item) => item.id === id);
 
             if (existingItem) {
                 return currentItems.map((item) =>
-                    item.id === newItem.id
-                        ? { ...item, quantity: item.quantity + 1 }
+                    item.id === id
+                        ? { ...item, quantity: item.quantity + quantity }
                         : item,
                 );
             }
 
-            return [...currentItems, { ...newItem, quantity: 1 }];
+            return [...currentItems, { ...newItem, id, quantity }];
         });
         setIsOpen(true);
     };
