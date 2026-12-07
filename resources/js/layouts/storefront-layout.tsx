@@ -1,10 +1,12 @@
-import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { CartProvider } from '@/components/storefront/cart-context';
+import { LocaleHint } from '@/components/storefront/locale-hint';
 
 /**
  * Persistent layout for the public storefront pages. Because Inertia keeps
  * this mounted between visits, the cart state survives page navigation.
+ *
+ * Meta tags come from the server (laravel/head), not from <Head>.
  */
 export default function StorefrontLayout({
     children,
@@ -13,15 +15,9 @@ export default function StorefrontLayout({
 }) {
     return (
         <CartProvider>
-            <Head>
-                <meta
-                    name="description"
-                    content="Premium natural skincare and body care products. Glow gently with Vio."
-                />
-                <meta name="theme-color" content="#F7F4EF" />
-            </Head>
             <div className="storefront-theme min-h-screen bg-background font-sans text-foreground antialiased">
                 {children}
+                <LocaleHint />
             </div>
         </CartProvider>
     );

@@ -10,6 +10,7 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
+use Laravel\Head\Facades\Head;
 
 class SecurityController extends Controller
 {
@@ -46,6 +47,8 @@ class SecurityController extends Controller
             $props['twoFactorEnabled'] = $request->user()->hasEnabledTwoFactorAuthentication();
             $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
         }
+
+        Head::title(__('seo.account.security'));
 
         return Inertia::render('settings/security', $props);
     }

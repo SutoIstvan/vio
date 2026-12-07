@@ -29,6 +29,31 @@ test('locales expose seo attributes', function () {
         ->and(Locale::Ru->shortLabel())->toBe('RU');
 });
 
+test('locales build site paths with their prefix', function (Locale $locale, string $path, string $expected) {
+    expect($locale->path($path))->toBe($expected);
+})->with([
+    'ukrainian root' => [Locale::Uk, '', '/'],
+    'ukrainian page' => [Locale::Uk, 'kava-v-zernakh', '/kava-v-zernakh'],
+    'russian root' => [Locale::Ru, '', '/ru'],
+    'russian page' => [Locale::Ru, '/kofe-v-zernah/', '/ru/kofe-v-zernah'],
+]);
+
+test('absolute urls keep the slash only on the site root', function () {
+    expect(Locale::Uk->url())->toBe(url('/').'/')
+        ->and(Locale::Ru->url())->toBe(url('ru'))
+        ->and(Locale::Ru->url('kofe'))->toBe(url('ru/kofe'));
+});
+
+test('the locale prefix is stripped from request paths', function (Locale $locale, string $path, string $expected) {
+    expect($locale->stripPrefix($path))->toBe($expected);
+})->with([
+    'ukrainian keeps the path' => [Locale::Uk, 'pro-nas', 'pro-nas'],
+    'russian page' => [Locale::Ru, 'ru/o-nas', 'o-nas'],
+    'russian root' => [Locale::Ru, 'ru', ''],
+    'uppercase prefix' => [Locale::Ru, 'RU/o-nas', 'o-nas'],
+    'prefix must be a whole segment' => [Locale::Ru, 'rum-kava', 'rum-kava'],
+]);
+
 test('ukrainian is the default application locale', function () {
     $this->get(route('home'))
         ->assertOk()

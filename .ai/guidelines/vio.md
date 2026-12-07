@@ -15,7 +15,16 @@ The master plan is `docs/PLAN.md`. Read the relevant section before building a f
 
 - Every indexable page needs its own title, meta description, H1, self canonical and hreflang (`uk-UA`, `ru-UA`, `x-default` → uk), rendered via Inertia SSR.
 - Only one `<h1>` per page, and it belongs to the page content (the logo is not an H1).
-- Cart, checkout, account and search pages are `noindex`.
+- Cart, checkout, account and search pages are `noindex`: add the `noindex` route middleware.
+- The `<head>` comes from `laravel/head` on the server (`@head` + `serverHead: true`). Set it in controllers with `Head::title()` / `description()` / `schema()`; never use Inertia's `<Head>` in React. `Head::defaults()` runs once at boot, so nothing locale-dependent goes there.
+- hreflang and `og:locale` are rendered by `App\Support\Seo\HreflangTags` from `App\Support\Seo\AlternateUrls`. Named routes registered for both locales get alternates automatically; controllers of `urls`-table pages call `AlternateUrls::set($model->localizedUrls())`.
+
+## Routes and URLs
+
+- Storefront routes live in `routes/storefront.php`, registered twice: under `/ru` with `ru.*` names, and at the root with plain names for Ukrainian (`home`, `shop`). In React, wrap Wayfinder routes with `useLocalizedRoute()`: `localized(shop())`.
+- Content addresses (pages; later categories, products) are not routes: models use `App\Models\Concerns\HasUrls` and are resolved by the fallback route (`ResolveUrlController`). Changing a slug keeps the old address as a 301. Check new slugs with `App\Support\Seo\UrlPaths` (reserved and taken paths).
+- Canonical URL form: lowercase, no trailing slash (`RemoveTrailingSlash` middleware). Unknown addresses fall through to `redirects`, then a logged 404 (`not_found_logs`).
+- Translatable models (spatie/laravel-translatable) never fall back to Ukrainian on Russian pages: read values with `getTranslation($key, $locale, false)` (see `Page::translation()`). Admin forms show both languages side by side (`title.uk`, `title.ru` fields in tabs).
 
 ## Money, phones, dates
 

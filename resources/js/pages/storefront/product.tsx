@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import {
     Award,
     Check,
@@ -159,7 +159,6 @@ export default function Product({ id }: { id: string }) {
 
     return (
         <>
-            <Head title={product.name} />
             <main className="min-h-screen">
                 <Header />
 

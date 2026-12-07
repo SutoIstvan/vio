@@ -2,6 +2,7 @@
 
 use App\Enums\Locale;
 use App\Support\FrontendTranslations;
+use Illuminate\Support\Arr;
 
 test('ukrainian and russian dictionaries have exactly the same keys', function () {
     $translations = app(FrontendTranslations::class);
@@ -12,6 +13,15 @@ test('ukrainian and russian dictionaries have exactly the same keys', function (
     expect($uk)->not->toBeEmpty()
         ->and(array_values(array_diff($uk, $ru)))->toBe([], 'Missing in lang/ru')
         ->and(array_values(array_diff($ru, $uk)))->toBe([], 'Missing in lang/uk');
+});
+
+test('server-side seo strings have the same keys in both languages', function () {
+    $uk = array_keys(Arr::dot(trans('seo', locale: 'uk')));
+    $ru = array_keys(Arr::dot(trans('seo', locale: 'ru')));
+
+    expect($uk)->not->toBeEmpty()
+        ->and(array_values(array_diff($uk, $ru)))->toBe([], 'Missing in lang/ru/seo.php')
+        ->and(array_values(array_diff($ru, $uk)))->toBe([], 'Missing in lang/uk/seo.php');
 });
 
 test('no translation is left empty', function (Locale $locale) {

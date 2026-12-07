@@ -1,4 +1,4 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -7,10 +7,10 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import StorefrontLayout from '@/layouts/storefront-layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    // <title>, meta tags, canonical, hreflang and JSON-LD come from the
+    // server (laravel/head, the `head` prop) — don't use Inertia's <Head>.
+    serverHead: true,
     layout: (name) => {
         switch (true) {
             case name === 'welcome':
@@ -41,3 +41,10 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// Keep <html lang> in sync when a client-side visit switches UA ↔ RU.
+if (typeof window !== 'undefined') {
+    router.on('navigate', (event) => {
+        document.documentElement.lang = event.detail.page.props.locale;
+    });
+}

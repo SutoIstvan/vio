@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 import { Footer } from '@/components/storefront/footer';
@@ -194,7 +194,6 @@ export default function Shop() {
 
     return (
         <>
-            <Head title="Shop" />
             <main className="min-h-screen">
                 <Header />
 

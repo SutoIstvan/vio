@@ -53,6 +53,52 @@ enum Locale: string
     }
 
     /**
+     * The route name prefix of this locale: "home" is Ukrainian, "ru.home" Russian.
+     */
+    public function routeNamePrefix(): string
+    {
+        return $this->isDefault() ? '' : $this->value.'.';
+    }
+
+    /**
+     * Site-relative path in this locale: "kava" becomes "/kava" or "/ru/kava".
+     */
+    public function path(string $path = ''): string
+    {
+        $segments = array_filter([$this->urlPrefix(), trim($path, '/')], fn (string $segment): bool => $segment !== '');
+
+        return '/'.implode('/', $segments);
+    }
+
+    /**
+     * Absolute URL in this locale. The site root keeps its slash, matching
+     * the canonical URL that laravel/head renders for it.
+     */
+    public function url(string $path = ''): string
+    {
+        $url = url($this->path($path));
+
+        return parse_url($url, PHP_URL_PATH) === null ? $url.'/' : $url;
+    }
+
+    /**
+     * Remove this locale's prefix from a request path: "ru/kofe" becomes "kofe".
+     */
+    public function stripPrefix(string $path): string
+    {
+        $path = trim($path, '/');
+        $prefix = $this->urlPrefix();
+
+        if ($prefix === '' || strcasecmp($path, $prefix) === 0) {
+            return $prefix === '' ? $path : '';
+        }
+
+        return strncasecmp($path, $prefix.'/', strlen($prefix) + 1) === 0
+            ? substr($path, strlen($prefix) + 1)
+            : $path;
+    }
+
+    /**
      * Value for hreflang attributes. The region pins both versions to
      * Ukrainian users, since the store only ships within Ukraine.
      */

@@ -1,10 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useState } from 'react';
+import { useLocalizedRoute } from '@/hooks/use-localized-route';
 import { useTrans } from '@/hooks/use-trans';
 import { dashboard, home, login, shop } from '@/routes';
 import { useCart } from './cart-context';
 import { CartDrawer } from './cart-drawer';
+import { LocaleSwitcher } from './locale-switcher';
 
 const navLinkClass =
     'vio-transition text-sm tracking-wide text-foreground/70 hover:text-foreground';
@@ -14,6 +16,7 @@ export function Header() {
     const { setIsOpen, itemCount } = useCart();
     const { auth } = usePage().props;
     const { t } = useTrans();
+    const localized = useLocalizedRoute();
     const accountHref = auth.user ? dashboard() : login();
 
     return (
@@ -40,20 +43,20 @@ export function Header() {
 
                     {/* Desktop Navigation - Left */}
                     <div className="hidden items-center gap-8 lg:flex">
-                        <Link href={shop()} className={navLinkClass}>
+                        <Link href={localized(shop())} className={navLinkClass}>
                             {t('storefront.nav.catalog')}
                         </Link>
-                        <Link href={home()} className={navLinkClass}>
+                        <Link href={localized(home())} className={navLinkClass}>
                             {t('storefront.nav.about')}
                         </Link>
-                        <Link href={home()} className={navLinkClass}>
+                        <Link href={localized(home())} className={navLinkClass}>
                             {t('storefront.nav.brewing')}
                         </Link>
                     </div>
 
                     {/* Logo — not an <h1>: every page has its own H1 for SEO */}
                     <Link
-                        href={home()}
+                        href={localized(home())}
                         className="absolute left-1/2 -translate-x-1/2"
                         aria-label={t('storefront.header.home')}
                     >
@@ -64,6 +67,7 @@ export function Header() {
 
                     {/* Right Actions */}
                     <div className="flex items-center gap-4">
+                        <LocaleSwitcher className="hidden px-2 sm:flex" />
                         <button
                             type="button"
                             className="vio-transition p-2 text-foreground/70 hover:text-foreground"
@@ -103,18 +107,19 @@ export function Header() {
                     }`}
                 >
                     <div className="flex flex-col gap-4 border-t border-border/50 pt-4">
-                        <Link href={shop()} className={navLinkClass}>
+                        <Link href={localized(shop())} className={navLinkClass}>
                             {t('storefront.nav.catalog')}
                         </Link>
-                        <Link href={home()} className={navLinkClass}>
+                        <Link href={localized(home())} className={navLinkClass}>
                             {t('storefront.nav.about')}
                         </Link>
-                        <Link href={home()} className={navLinkClass}>
+                        <Link href={localized(home())} className={navLinkClass}>
                             {t('storefront.nav.brewing')}
                         </Link>
                         <Link href={accountHref} className={navLinkClass}>
                             {t('storefront.nav.account')}
                         </Link>
+                        <LocaleSwitcher className="text-sm sm:hidden" />
                     </div>
                 </div>
             </nav>

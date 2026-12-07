@@ -1,4 +1,3 @@
-import { Head } from '@inertiajs/react';
 import { CTABanner } from '@/components/storefront/cta-banner';
 import { FeatureSection } from '@/components/storefront/feature-section';
 import { Footer } from '@/components/storefront/footer';
@@ -12,7 +11,6 @@ import { TrustBadges } from '@/components/storefront/trust-badges';
 export default function Home() {
     return (
         <>
-            <Head title="Natural Skincare" />
             <main>
                 <Header />
                 <Hero />

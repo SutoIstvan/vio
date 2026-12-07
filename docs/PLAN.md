@@ -8,22 +8,23 @@
 
 ## 0. Ключевые решения (TL;DR)
 
-| Область                  | Решение                                                                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Backend                  | Laravel 13 (уже стоит), PHP **8.4** (поднять в `composer.json` с `^8.3` — пакеты Spatie требуют 8.4)                    |
-| Frontend                 | Inertia 3 + React 19 + React Compiler + Tailwind 4 (уже стоит)                                                          |
-| Рендеринг                | **Inertia SSR обязательно** (уже включён в `config/inertia.php`, нужен прод-процесс)                                    |
-| Админка                  | **Filament 5** (`/admin`), украинский интерфейс, MFA для админов                                                        |
-| Мультиязычность контента | `spatie/laravel-translatable` (JSON-колонки `{uk, ru}`) + `lara-zeus/spatie-translatable` для Filament                  |
-| URL-ы                    | Таблица `urls` (переведённые slug-и, история → автоматические 301) + один резолвер                                      |
-| Языки в URL              | `uk` — без префикса (`/kava-v-zernakh`), `ru` — `/ru/kofe-v-zernah`. **Никаких авто-редиректов**                        |
-| Доставка                 | Нова Пошта API 2.0: отделение, почтомат, курьер; локальный кэш справочников                                             |
-| Оплата                   | LiqPay (карта, Apple Pay, Google Pay, Privat24) + **наложенный платёж** НП                                              |
-| Поиск                    | Laravel Scout (старт — `database`, рост — Meilisearch), поиск по обоим языкам сразу                                     |
-| Кэш/очереди              | Redis + Horizon (сейчас `database` — заменить в проде)                                                                  |
-| БД                       | MySQL 8.4 LTS или PostgreSQL 17 (сейчас SQLite — только для локалки)                                                    |
-| Шрифты                   | **Заменить DM Sans → Manrope** (у DM Sans и Instrument Sans нет кириллицы!), Playfair Display оставить (кириллица есть) |
-| Хостинг                  | EU (Франкфурт/Варшава) + Cloudflare (PoP в Киеве). Laravel Cloud или Forge+VPS                                          |
+| Область                  | Решение                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Backend                  | Laravel 13 (уже стоит), PHP **8.4** (поднять в `composer.json` с `^8.3` — пакеты Spatie требуют 8.4)                      |
+| Frontend                 | Inertia 3 + React 19 + React Compiler + Tailwind 4 (уже стоит)                                                            |
+| Рендеринг                | **Inertia SSR обязательно** (уже включён в `config/inertia.php`, нужен прод-процесс)                                      |
+| Админка                  | **Filament 5** (`/admin`), украинский интерфейс, MFA для админов                                                          |
+| Мультиязычность контента | `spatie/laravel-translatable` (JSON-колонки `{uk, ru}`); в Filament — оба языка во вкладках рядом (`title.uk`/`title.ru`) |
+| SEO-теги                 | `laravel/head` (title, description, canonical, OG, JSON-LD) + свой `HreflangTags`; Inertia `serverHead`                   |
+| URL-ы                    | Таблица `urls` (переведённые slug-и, история → автоматические 301) + один резолвер                                        |
+| Языки в URL              | `uk` — без префикса (`/kava-v-zernakh`), `ru` — `/ru/kofe-v-zernah`. **Никаких авто-редиректов**                          |
+| Доставка                 | Нова Пошта API 2.0: отделение, почтомат, курьер; локальный кэш справочников                                               |
+| Оплата                   | LiqPay (карта, Apple Pay, Google Pay, Privat24) + **наложенный платёж** НП                                                |
+| Поиск                    | Laravel Scout (старт — `database`, рост — Meilisearch), поиск по обоим языкам сразу                                       |
+| Кэш/очереди              | Redis + Horizon (сейчас `database` — заменить в проде)                                                                    |
+| БД                       | MySQL 8.4 LTS или PostgreSQL 17 (сейчас SQLite — только для локалки)                                                      |
+| Шрифты                   | **Заменить DM Sans → Manrope** (у DM Sans и Instrument Sans нет кириллицы!), Playfair Display оставить (кириллица есть)   |
+| Хостинг                  | EU (Франкфурт/Варшава) + Cloudflare (PoP в Киеве). Laravel Cloud или Forge+VPS                                            |
 
 ---
 
@@ -43,10 +44,10 @@
 | 2   | `APP_LOCALE=en`, нет `lang/`                                                                      | `APP_LOCALE=uk`, `APP_FALLBACK_LOCALE=uk`, `APP_FAKER_LOCALE=uk_UA`, `APP_TIMEZONE=Europe/Kyiv`; `php artisan lang:publish` + `laravel-lang/lang` (uk, ru) для сообщений валидации                              |
 | 3   | Корзина в `useState` (`cart-context.tsx`) — теряется при перезагрузке, не видна серверу           | Серверная корзина (раздел 7)                                                                                                                                                                                    |
 | 4   | Товары захардкожены в `product.tsx` / `shop.tsx`                                                  | Модели + контроллеры + Filament                                                                                                                                                                                 |
-| 5   | `StorefrontLayout` — английский meta description для всех страниц                                 | SEO-данные приходят с бэкенда для каждой страницы (раздел 3)                                                                                                                                                    |
-| 6   | `title: (title) => \`${title} - ${appName}\``                                                     | Title формируется на бэкенде полностью → `title: (t) => t`                                                                                                                                                      |
+| 5   | `StorefrontLayout` — английский meta description для всех страниц                                 | ✅ Сделано (этап 1): head каждой страницы задаётся на сервере через `laravel/head` (раздел 3.6)                                                                                                                 |
+| 6   | `title: (title) => \`${title} - ${appName}\``                                                     | ✅ Сделано (этап 1): title-колбэк удалён, title целиком с сервера (`serverHead: true`)                                                                                                                          |
 | 7   | `app.blade.php`: фон `oklch(1 0 0)`, скрипт dark-mode                                             | Для витрины фон `#F7F4EF` (без вспышки белого), dark-mode только для кабинета/если нужен                                                                                                                        |
-| 8   | Нет SEO-фоллбэка при падении SSR                                                                  | Слот `<x-inertia::head>` рендерит SEO-теги из `$page['props']['seo']` (раздел 3.6)                                                                                                                              |
+| 8   | Нет SEO-фоллбэка при падении SSR                                                                  | ✅ Не нужен: `@head` выводит теги в HTML и без SSR (раздел 3.6)                                                                                                                                                 |
 | 9   | `HandleInertiaRequests` отдаёт весь `user`                                                        | Отдавать только нужные поля; добавить `locale`, `alternates`, `cart`, `store` (телефоны и т.п.)                                                                                                                 |
 | 10  | Стартовые `dashboard` / `settings` в стиле админки                                                | Кабинет покупателя переносим в `StorefrontLayout` и стили витрины; админ — только Filament                                                                                                                      |
 | 11  | Картинки темы (косметика)                                                                         | Заменить на фото кофе/обжарки (свои фото — важно для E-E-A-T и Google Images)                                                                                                                                   |
@@ -59,7 +60,7 @@
 - После установки Filament и других пакетов — повторно `boost:install`/`boost:update`, чтобы подтянуть их гайдлайны и skills.
 - **Свои гайдлайны проекта** в `.ai/guidelines/vio.md` (Boost добавит их в контекст ИИ):
     - каждая строка UI — через `t()`/`__()`, ключи в `lang/{uk,ru}/storefront.php`;
-    - каждая публичная страница отдаёт prop `seo` (title, description, canonical, alternates, robots, jsonLd);
+    - `<head>` каждой страницы задаётся на сервере через `laravel/head` (`Head::title()` и т.д.), Inertia `<Head>` не используем;
     - деньги — integer в копейках;
     - новые страницы витрины — только `StorefrontLayout` + токены `.storefront-theme`, компоненты из `components/storefront` и `components/ui`;
     - украинский — основной: сначала поля `uk`, потом `ru`.
@@ -70,25 +71,26 @@
 
 ### Composer (все проверены на совместимость с Laravel 13)
 
-| Пакет                                                                          | Версия         | Назначение                                     |
-| ------------------------------------------------------------------------------ | -------------- | ---------------------------------------------- |
-| `filament/filament`                                                            | ^5.12          | Админка (Livewire 4 подтянется сам)            |
-| `lara-zeus/spatie-translatable`                                                | ^2.2           | Переводимые поля в Filament 5                  |
-| `spatie/laravel-translatable`                                                  | ^6.15          | JSON-переводы в моделях                        |
-| `filament/spatie-laravel-media-library-plugin` + `spatie/laravel-medialibrary` | ^5.12 / ^11.23 | Фото товаров, конверсии WebP/AVIF, responsive  |
-| `filament/spatie-laravel-settings-plugin` + `spatie/laravel-settings`          | ^5.12 / ^3.10  | Настройки магазина из админки                  |
-| `bezhansalleh/filament-shield` + `spatie/laravel-permission`                   | ^4.3 / ^8.5    | Роли: админ, менеджер, контент, склад          |
-| `spatie/laravel-activitylog`                                                   | ^5.1           | Аудит: кто изменил заказ/цену                  |
-| `spatie/laravel-sitemap`                                                       | ^8.2           | Генерация sitemap (с hreflang дописываем сами) |
-| `spatie/schema-org`                                                            | ^5.0           | Типизированный JSON-LD                         |
-| `spatie/laravel-backup`                                                        | ^10.5          | Бэкапы БД + медиа в S3/R2                      |
-| `spatie/laravel-honeypot`                                                      | ^4.7           | Антиспам форм без капчи                        |
-| `spatie/laravel-data`                                                          | ^4.23          | DTO для пропсов Inertia + генерация TS-типов   |
-| `propaganistas/laravel-phone`                                                  | ^6.1           | Валидация/нормализация `+380…`                 |
-| `laravel/scout`                                                                | ^11.11         | Поиск                                          |
-| `laravel/horizon`                                                              | latest         | Мониторинг очередей (Redis)                    |
-| `laravel/octane` (опционально)                                                 | ^2.26          | FrankenPHP, TTFB < 100 мс                      |
-| `laravel/nightwatch` или Sentry                                                | —              | Мониторинг ошибок и производительности         |
+| Пакет                                                                          | Версия         | Назначение                                    |
+| ------------------------------------------------------------------------------ | -------------- | --------------------------------------------- |
+| `filament/filament`                                                            | ^5.12          | Админка (Livewire 4 подтянется сам)           |
+| `laravel/head`                                                                 | ^0.3           | `<head>`: title, meta, canonical, OG, JSON-LD |
+| `lara-zeus/spatie-translatable`                                                | ^2.2           | Установлен, но не используется (см. 14)       |
+| `spatie/laravel-translatable`                                                  | ^6.15          | JSON-переводы в моделях                       |
+| `filament/spatie-laravel-media-library-plugin` + `spatie/laravel-medialibrary` | ^5.12 / ^11.23 | Фото товаров, конверсии WebP/AVIF, responsive |
+| `filament/spatie-laravel-settings-plugin` + `spatie/laravel-settings`          | ^5.12 / ^3.10  | Настройки магазина из админки                 |
+| `bezhansalleh/filament-shield` + `spatie/laravel-permission`                   | ^4.3 / ^8.5    | Роли: админ, менеджер, контент, склад         |
+| `spatie/laravel-activitylog`                                                   | ^5.1           | Аудит: кто изменил заказ/цену                 |
+| ~~`spatie/laravel-sitemap`~~                                                   | —              | Не нужен: свой `Sitemap` на XMLWriter (3.10)  |
+| ~~`spatie/schema-org`~~                                                        | —              | Не нужен: JSON-LD строит `laravel/head`       |
+| `spatie/laravel-backup`                                                        | ^10.5          | Бэкапы БД + медиа в S3/R2                     |
+| `spatie/laravel-honeypot`                                                      | ^4.7           | Антиспам форм без капчи                       |
+| `spatie/laravel-data`                                                          | ^4.23          | DTO для пропсов Inertia + генерация TS-типов  |
+| `propaganistas/laravel-phone`                                                  | ^6.1           | Валидация/нормализация `+380…`                |
+| `laravel/scout`                                                                | ^11.11         | Поиск                                         |
+| `laravel/horizon`                                                              | latest         | Мониторинг очередей (Redis)                   |
+| `laravel/octane` (опционально)                                                 | ^2.26          | FrankenPHP, TTFB < 100 мс                     |
+| `laravel/nightwatch` или Sentry                                                | —              | Мониторинг ошибок и производительности        |
 
 **Нова Пошта и LiqPay — пишем свои тонкие клиенты** на `Http::` (полный контроль, ретраи, логирование, `Http::fake()` в тестах). Готовые пакеты (`daaner/novaposhta`, liqpay SDK) — старые и без тестируемости.
 
@@ -162,33 +164,28 @@ INDEX  (urlable_type, urlable_id, locale, is_primary)
 
 - При смене slug-а/родителя: создаётся новая primary-строка, старые → `is_primary=false` → резолвер отдаёт **301 сразу на актуальный адрес** (без цепочек).
 - Альтернативные языковые версии сущности = её primary-строки для каждой локали → из них строятся `hreflang` и переключатель языка.
-- Резолв кэшируется (Redis, тег по сущности, сброс в observer при сохранении).
+- Резолв — один запрос по уникальному индексу `(locale, path)`; кэш добавим, только если профилирование покажет нужду.
+- Модели с адресами используют трейт `App\Models\Concerns\HasUrls` (`urlPathFor()`, `isPublishedIn()`, `localizedUrls()`); строки `urls` синхронизируются на `saved`. Старый non-primary адрес другой сущности можно занять — он удаляется.
 
-**Маршруты** (`routes/web.php`, порядок важен — группа `ru` регистрируется первой, catch-all — последним):
+**Маршруты** (сделано на этапе 1):
 
 ```php
-$localized = function (string $locale) {
-    Route::get('/', HomeController::class)->name('home');
-    Route::get('cart', [CartController::class, 'show'])->name('cart');
-    Route::get('checkout', [CheckoutController::class, 'show'])->name('checkout');
-    Route::get('checkout/success/{order:uuid}', …)->name('checkout.success');
-    Route::get('search', SearchController::class)->name('search');
-    Route::get('track', …)->name('track');
-    Route::get('blog', [BlogController::class, 'index'])->name('blog');
-    // … account/*
-    Route::get('{path}', ResolveUrlController::class)   // последним!
-        ->where('path', '[a-z0-9\-]+(?:/[a-z0-9\-]+)*')
-        ->name('resolve');
-};
+// routes/storefront.php — системные страницы витрины (одинаковый английский slug в обоих языках)
+Route::get('/', HomeController::class)->name('home');
+Route::get('cart', …)->name('cart');            // этап 3
+// …
 
-Route::middleware('locale:ru')->prefix('ru')->name('ru.')->group(fn () => $localized('ru'));
-Route::middleware('locale:uk')->name('uk.')->group(fn () => $localized('uk'));
+// routes/web.php
+Route::prefix('ru')->name('ru.')->group(__DIR__.'/storefront.php');   // ru.home, ru.cart, …
+Route::group([], __DIR__.'/storefront.php');                         // home, cart, … (украинский)
+Route::fallback(ResolveUrlController::class);                       // страницы, категории, товары
 ```
 
-- Catch-all не должен перехватывать `admin`, `livewire`, `filament`, `storage`, `build`, `up`, `api`, `sitemap*.xml`, `robots.txt`, `feeds/*` — исключить regex-ом (negative lookahead) и/или зарегистрировать эти маршруты раньше.
-- Middleware `SetLocale` (`locale:uk|ru`): `App::setLocale()`, `Carbon::setLocale()`, `Number::useLocale()`.
-- `ResolveUrlController`: ищет `(locale, path)` → 301 при `is_primary=false` → иначе делегирует в `CategoryController@show` / `ProductController@show` / `PageController@show` / … → не найдено: таблица `redirects` → иначе 404 (+ запись в `not_found_logs`).
-- Wayfinder генерирует функции для `uk.*` и `ru.*`; на фронте — хук `useLocalizedRoute('cart')`, выбирающий по текущей локали. URL сущностей (товары, категории) **всегда приходят готовыми с бэкенда** в поле `url`.
+- Украинские имена маршрутов **без префикса** (`home`, а не `uk.home`): так продолжают работать `route('home')`, Fortify и стартовый код.
+- Вместо catch-all `{path}` — `Route::fallback`: он матчится после всех маршрутов, поэтому не может перехватить `admin`, `livewire`, `storage`, `up`, `sitemap.xml`, `robots.txt` — исключения не нужны.
+- Middleware `SetLocale` (глобально в группе `web`) определяет язык по первому сегменту пути.
+- `ResolveUrlController`: ищет `(locale, path)` → 301 при `is_primary=false` или заглавных буквах → иначе делегирует в `PageController@show` (далее `CategoryController` / `ProductController`) → не найдено: таблица `redirects` → иначе 404 (+ запись в `not_found_logs` через `defer()`).
+- На фронте — `useLocalizedRoute()`: `localized(shop())` → `/shop` или `/ru/shop`. URL сущностей (товары, категории) **всегда приходят готовыми с бэкенда**.
 
 ### 3.5 Мета-теги каждой индексируемой страницы
 
@@ -230,11 +227,14 @@ Route::middleware('locale:uk')->name('uk.')->group(fn () => $localized('uk'));
 
 ### 3.6 Реализация SEO на бэкенде и фронте
 
-- Сервис `App\Services\Seo\SeoManager` → DTO `SeoData` (spatie/laravel-data): `title`, `description`, `canonical`, `robots`, `alternates[]`, `og`, `jsonLd[]`, `breadcrumbs[]`.
-- Контроллер: `Seo::for($product)->withBreadcrumbs(...)` → prop `seo`.
-- React-компонент `<SeoHead seo={seo} />` в каждой странице → Inertia `<Head>` → SSR выводит в HTML.
-- **Фоллбэк, если SSR-процесс упал:** в `app.blade.php` слот `<x-inertia::head>` рендерит те же теги из `$page['props']['seo']` (слот используется только когда SSR-ответа нет → дублей не будет). Плюс: Pest-тесты без SSR проверяют наличие hreflang/canonical в HTML.
-- JSON-LD выводим `<script type="application/ld+json">` в теле страницы (Google это поддерживает), экранируя `</script>`.
+Сделано на этапе 1 на пакете `laravel/head` вместо своего `SeoManager`:
+
+- Контроллер задаёт head на сервере: `Head::title($name)->description(…)->schema(Schema::breadcrumbs()->items([…]))`. Суффикс « | Vio», canonical (self, без query), `robots` по умолчанию, OG и Twitter — из `Head::defaults()` в `AppServiceProvider`; OG/Twitter title/description/url берутся из title/description/canonical автоматически.
+- `@head` в `app.blade.php` выводит теги **в исходном HTML всегда** — с SSR и без (фоллбэк больше не нужен); Inertia `serverHead: true` синхронизирует их при клиентских переходах через prop `head`. React-компонент `<Head>` не используем.
+- `Head::defaults()` вычисляется один раз при загрузке, до определения языка, поэтому `og:locale`, `og:locale:alternate` и hreflang выводит свой TagBuilder `App\Support\Seo\HreflangTags` в момент рендера — из `App\Support\Seo\AlternateUrls` (для именованных маршрутов обоих языков — автоматически, для сущностей из `urls` — `AlternateUrls::set($model->localizedUrls())`). На страницах с `noindex` hreflang не выводится.
+- `noindex` — route-middleware `noindex` (кабинет, Fortify-страницы; дальше — корзина, checkout, поиск). Ошибки (404 и др.) — `noindex, follow` через `Head::errors()`.
+- Ошибки рендерятся страницей `storefront/error` в стиле витрины и на языке URL (`Inertia::handleExceptionsUsing` в `bootstrap/app.php`); 404 — всегда, остальные — когда выключен debug.
+- JSON-LD (`<script type="application/ld+json">`) — в `<head>`, экранирование делает `laravel/head`.
 
 ### 3.7 Шаблоны мета-тегов (редактируются в админке, перекрываются вручную)
 
@@ -274,7 +274,8 @@ Route::middleware('locale:uk')->name('uk.')->group(fn () => $localized('uk'));
 - `/sitemap.xml` (index) → `/sitemaps/{pages,categories,landings,products,blog}.xml`.
 - В каждом `<url>` — `<xhtml:link rel="alternate" hreflang="uk-UA|ru-UA|x-default">` и `<image:image>` для товаров.
 - `<lastmod>` = реальный `updated_at`. Только indexable + опубликованные + primary URL.
-- Генерация: команда `sitemap:generate` по расписанию (ночью) + после массовых изменений; отдаём статикой.
+- Генерация (сделано на этапе 1): `App\Support\Seo\Sitemap` строит XML на лету и кэширует его; кэш сбрасывается при любом изменении сущности с адресами (`HasUrls`). Разделы добавляются в `Sitemap::SECTIONS` (сейчас `pages`: главные обоих языков + CMS-страницы).
+- `robots.txt` — маршрут `RobotsController` (статический `public/robots.txt` удалён): в production — правила ниже, на любом другом окружении — `Disallow: /`.
 - `robots.txt`:
     ```
     User-agent: *
@@ -771,7 +772,7 @@ $signature = base64_encode(sha1($privateKey.$data.$privateKey, true));
 - Панель `/admin`, `canAccessPanel()` по ролям; **MFA обязательна** (встроена в Filament); украинский язык интерфейса.
 - Брендинг: `->colors(['primary' => Color::hex('#4F5B3A')])`, `->font('Manrope')`, логотип.
 - Глобальный поиск: заказы по номеру/телефону/ТТН, товары по названию/SKU, клиенты по телефону.
-- Переводимые ресурсы — `lara-zeus/spatie-translatable` (переключатель UA/RU в форме) + колонка-индикатор «переклад RU заповнено/ні» + фильтр «без перекладу».
+- Переводимые ресурсы — оба языка рядом во вкладках формы (`title.uk` / `title.ru`), а не переключатель `lara-zeus/spatie-translatable`: его авторы сами не рекомендуют переключатель для сложных полей, а редактор сразу видит пропущенный перевод. Колонка-индикатор «RU-версія» (сделано в `PageResource`) + фильтр «без перекладу». `lara-zeus/spatie-translatable` можно удалить из `composer.json`.
 - Роли (Shield): **Адміністратор** (всё), **Менеджер** (заказы, клиенты, отзывы), **Контент/SEO** (каталог, страницы, блог, SEO), **Склад** (заказы к отправке, ТТН, печать).
 - Activity log на заказах, товарах, ценах, настройках.
 - Prod: `php artisan filament:optimize` в деплое.
@@ -991,17 +992,20 @@ $signature = base64_encode(sha1($privateKey.$data.$privateKey, true));
 - [x] laravel-lang (uk/ru: валидация, auth, пароли, пагинация), `Locale` enum, `SetLocale` (язык из URL), `lang/{uk,ru}/storefront.php`, once-prop `translations`, `useTrans()`, `formatMoney()`/`formatPhone()`; шапка и корзина переведены, логотип больше не `<h1>`
 - [x] Filament 5 (`/admin`): оливковая палитра, Manrope, украинский интерфейс, MFA (обязательна в production), доступ по `is_admin`, `php artisan vio:admin {email}`
 - [ ] Shield + settings + medialibrary + translatable — ставим на этапах, где они используются (1–2, 6)
-- [ ] Чистка стартера: `dashboard` → `account` (этап 7), title-шаблон и SEO-фоллбэк в `app.blade.php` (этап 1)
+- [ ] Чистка стартера: `dashboard` → `account` (этап 7); title-шаблон и SEO-фоллбэк — ✅ сделано на этапе 1 (`laravel/head`)
 - [ ] CI: lint/types/tests уже в `.github/workflows/tests.yml`; staging-окружение
 
 ### Этап 1 — Мультиязычность и SEO-ядро (неделя 2)
 
-- [ ] Таблица `urls`, observers, `ResolveUrlController`, middleware `SetLocale`, `NormalizeUrl`
-- [ ] Маршруты `uk.*` / `ru.*`, `useLocalizedRoute`
-- [ ] `SeoManager` + `SeoData` + `<SeoHead>` + JSON-LD компоненты + хлебные крошки
-- [ ] Переключатель языка + плашка-подсказка
-- [ ] Redirects, 404-лог, robots.txt, генератор sitemap с hreflang
-- [ ] Тесты SEO-ядра
+- [x] Таблица `urls` + трейт `HasUrls` (история адресов → 301), `ResolveUrlController` через `Route::fallback`, `RemoveTrailingSlash`, заглавные буквы → 301
+- [x] `routes/storefront.php` дважды: `ru.*` под `/ru` и украинские имена без префикса; `useLocalizedRoute()`
+- [x] `laravel/head` (вместо `SeoManager`): title/description/canonical/robots/OG/Twitter, JSON-LD (Organization, WebSite, BreadcrumbList), `HreflangTags` (hreflang + og:locale), `noindex`-middleware; хлебные крошки (UI + схема)
+- [x] Первая SEO-сущность — CMS-страницы (`Page`, translatable) + `PageResource` в Filament (оба языка во вкладках, транслитерация slug, проверка занятых/системных адресов) + сидер 6 базовых страниц
+- [x] Переключатель «UA / RU» (та же страница или главная другого языка) + клиентская плашка-подсказка (cookie на год, без редиректов)
+- [x] Redirects (CRUD, счётчик), журнал 404 (`defer()`, фильтр мусора, автоочистка 90 дней, действие «Створити редірект»), динамический robots.txt, sitemap index + разделы с `xhtml:link`
+- [x] Страница ошибок витрины (404 и др.) на языке URL; заголовки страниц кабинета/входа на сервере
+- [x] Тесты SEO-ядра (локализация, head, резолвер, редиректы, 404, sitemap, robots, админка)
+- [ ] Отложено: OG-картинка по умолчанию, `X-Robots-Tag` + basic auth на staging, http→https и www→без www — на уровне сервера (этап 8/деплой)
 
 ### Этап 2 — Каталог (недели 3–4)
 

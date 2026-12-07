@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Head\Facades\Head;
 
 class ProfileController extends Controller
 {
@@ -19,6 +20,8 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        Head::title(__('seo.account.profile'));
+
         return Inertia::render('settings/profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),

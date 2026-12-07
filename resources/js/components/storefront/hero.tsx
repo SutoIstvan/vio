@@ -2,8 +2,8 @@ import { Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import { shop } from '@/routes';
 
-const HERO_VIDEO =
-    'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/f3d8cad2-8091-4809-aac0-eaac74b0be7c-Z4XUCz3CRR7qjaOsoq6rFmbJfIRdgs.mp4';
+const HERO_VIDEO = '/video/shop.mp4';
+// 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/f3d8cad2-8091-4809-aac0-eaac74b0be7c-Z4XUCz3CRR7qjaOsoq6rFmbJfIRdgs.mp4';
 
 export function Hero() {
     return (
@@ -52,7 +52,7 @@ export function Hero() {
                         >
                             Natural Skincare
                         </span>
-                        <h2 className="mb-6 font-serif text-5xl leading-[1.1] text-balance text-black md:text-6xl lg:text-7xl">
+                        <h1 className="mb-6 font-serif text-5xl leading-[1.1] text-balance text-black md:text-6xl lg:text-7xl">
                             <span
                                 className="animate-blur-in block font-semibold opacity-0"
                                 style={{
@@ -71,7 +71,7 @@ export function Hero() {
                             >
                                 Naturally you.
                             </span>
-                        </h2>
+                        </h1>
                         <p
                             className="animate-blur-in mx-auto mb-10 max-w-md text-lg leading-relaxed text-black opacity-0 lg:mx-0"
                             style={{

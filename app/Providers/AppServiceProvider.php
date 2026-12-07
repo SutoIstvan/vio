@@ -2,11 +2,21 @@
 
 namespace App\Providers;
 
+use App\Models\Page;
+use App\Support\Seo\AlternateUrls;
+use App\Support\Seo\HreflangTags;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Head\Enums\OgType;
+use Laravel\Head\Enums\TwitterCard;
+use Laravel\Head\ErrorPages;
+use Laravel\Head\Facades\Head;
+use Laravel\Head\HeadBuilder;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -15,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(AlternateUrls::class);
     }
 
     /**
@@ -24,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureHead();
+
+        // Short, rename-proof type names in polymorphic columns (urls.urlable_type).
+        Relation::morphMap([
+            'page' => Page::class,
+        ]);
     }
 
     /**
@@ -37,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
+        URL::forceHttps(app()->isProduction());
+
         Password::defaults(fn (): ?Password => app()->isProduction()
             ? Password::min(12)
                 ->mixedCase()
@@ -46,5 +64,27 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
+    }
+
+    /**
+     * Site-wide <head> defaults (laravel/head). They are evaluated once at
+     * boot, so nothing here may depend on the request locale: titles and
+     * descriptions are set per page, og:locale and hreflang by HreflangTags.
+     */
+    protected function configureHead(): void
+    {
+        $siteName = (string) config('app.name');
+
+        Head::defaults(fn (HeadBuilder $head) => $head
+            ->title($siteName, suffix: " | {$siteName}")
+            ->canonical(forceHttps: app()->isProduction())
+            ->robots('index, follow, max-image-preview:large')
+            ->og(type: OgType::Website, siteName: $siteName)
+            ->twitter(card: TwitterCard::Summary)
+            ->themeColor('#F7F4EF'));
+
+        Head::errors(fn (ErrorPages $errors) => $errors->defaults(robots: 'noindex, follow'));
+
+        Head::extend(HreflangTags::class);
     }
 }

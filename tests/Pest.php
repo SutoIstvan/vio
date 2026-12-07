@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /*
@@ -44,7 +45,29 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * The <head> element laravel/head rendered for an Inertia page, found by its
+ * data-inertia key ("title", "robots", "canonical", "og:locale", …).
+ */
+function headTag(TestResponse $response, string $key): ?string
 {
-    // ..
+    foreach ($response->inertiaProps('head') as $element) {
+        if (str_contains($element, "data-inertia=\"{$key}\"")) {
+            return $element;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The hreflang alternates of an Inertia page: hreflang => href.
+ *
+ * @return array<string, string>
+ */
+function hreflangLinks(TestResponse $response): array
+{
+    preg_match_all('/hreflang="([^"]+)" href="([^"]+)"/', implode("\n", $response->inertiaProps('head')), $matches);
+
+    return array_combine($matches[1], $matches[2]);
 }

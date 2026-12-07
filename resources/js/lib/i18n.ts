@@ -1,4 +1,63 @@
-import type { Dictionary, Replacements } from '@/types';
+import type { Dictionary, Locale, Replacements } from '@/types';
+
+/** Mirrors App\Enums\Locale: Ukrainian at the site root, Russian under /ru. */
+export const DEFAULT_LOCALE: Locale = 'uk';
+
+export const LOCALES: readonly Locale[] = ['uk', 'ru'];
+
+/** Switcher labels — text only, never flags. */
+export const LOCALE_LABELS: Record<Locale, string> = { uk: 'UA', ru: 'RU' };
+
+/**
+ * Site path in a locale: "/shop" stays "/shop" in Ukrainian and becomes
+ * "/ru/shop" in Russian. System routes share one slug in both languages.
+ * Content URLs (pages, products) come from the server ready-made.
+ */
+export function localizePath(path: string, locale: Locale): string {
+    if (locale === DEFAULT_LOCALE) {
+        return path;
+    }
+
+    const suffixStart = path.search(/[?#]/);
+    const pathname = suffixStart === -1 ? path : path.slice(0, suffixStart);
+    const suffix = suffixStart === -1 ? '' : path.slice(suffixStart);
+
+    return pathname === '/' || pathname === ''
+        ? `/${locale}${suffix}`
+        : `/${locale}${pathname}${suffix}`;
+}
+
+const LOCALE_HINT_COOKIE = 'locale_hint_dismissed';
+
+/** Remember for a year that the visitor has picked a language. */
+export function dismissLocaleHint(): void {
+    document.cookie = `${LOCALE_HINT_COOKIE}=1; path=/; max-age=31536000; samesite=lax`;
+}
+
+/**
+ * The language to offer (browser only): the visitor's preferred browser
+ * language when it is the other storefront locale and they haven't picked
+ * a language yet. Never used for redirects — it only drives a hint.
+ */
+export function suggestedLocale(current: Locale): Locale | null {
+    const dismissed = document.cookie
+        .split('; ')
+        .some((cookie) => cookie.startsWith(`${LOCALE_HINT_COOKIE}=`));
+
+    if (dismissed) {
+        return null;
+    }
+
+    const preferred = (
+        navigator.languages.at(0) ?? navigator.language
+    ).toLowerCase();
+
+    return (
+        LOCALES.find(
+            (code) => code !== current && preferred.startsWith(code),
+        ) ?? null
+    );
+}
 
 /**
  * Translation helpers that behave like Laravel's __() and trans_choice(),

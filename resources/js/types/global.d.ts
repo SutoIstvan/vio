@@ -13,6 +13,8 @@ declare module '@inertiajs/core' {
             name: string;
             locale: Locale;
             translations: Dictionary;
+            /** The current page in each language (or that language's home page). */
+            localeUrls: Record<Locale, string>;
             auth: Auth;
             sidebarOpen: boolean;
             [key: string]: unknown;
