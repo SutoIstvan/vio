@@ -194,6 +194,7 @@ class CatalogController extends Controller
                 'landingLinks' => $landingLinks,
                 'facets' => $listing->facets(),
                 'inStock' => $listing->inStockToggle(),
+                'price' => $listing->priceRange(),
                 'activeFilters' => $listing->activeFilters(),
                 'sortOptions' => $listing->sortOptions(),
                 'resetUrl' => $listing->resetUrl(),

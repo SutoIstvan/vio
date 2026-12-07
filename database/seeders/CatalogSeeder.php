@@ -60,10 +60,20 @@ class CatalogSeeder extends Seeder
                 'hretsiia' => ['Греція', 'Греция'],
             ],
         ],
-        // Trade marks of groceries: values are added in the admin panel.
+        // Trade marks: the shop's own coffee, and placeholder brands of the
+        // groceries to replace with the real ones in the admin panel.
         ProductAttribute::BRAND => [
             'uk' => 'Бренд', 'ru' => 'Бренд', 'landing' => true,
-            'values' => [],
+            'values' => [
+                'vio' => ['Vio', 'Vio'],
+                'frantoio-verde' => ['Frantoio Verde', 'Frantoio Verde'],
+                'cacao-nero' => ['Cacao Nero', 'Cacao Nero'],
+                'latteria-emilia' => ['Latteria Emilia', 'Latteria Emilia'],
+                'halytska-ferma' => ['Галицька ферма', 'Галицкая ферма'],
+                'pastificio-toscano' => ['Pastificio Toscano', 'Pastificio Toscano'],
+                'mar-azul' => ['Mar Azul', 'Mar Azul'],
+                'olympia-grove' => ['Olympia Grove', 'Olympia Grove'],
+            ],
         ],
         ProductAttribute::PROCESSING => [
             'uk' => 'Обробка', 'ru' => 'Обработка', 'landing' => true,
@@ -266,11 +276,18 @@ class CatalogSeeder extends Seeder
         $variants = $data['variants'];
         /** @var list<string> $attributeKeys */
         $attributeKeys = $data['attributes'] ?? [];
+        $type = $data['type'] ?? ProductType::Coffee;
+        // Coffee is roasted by the shop itself; other goods name their brand.
+        /** @var string|null $brand */
+        $brand = $data['brand'] ?? ($type->isGrindable() || $type === ProductType::Drip ? 'vio' : null);
+
+        if ($brand !== null) {
+            $attributeKeys[] = ProductAttribute::BRAND.':'.$brand;
+        }
         /** @var array<string, mixed> $food */
         $food = $data['food'] ?? [];
         /** @var int $packaging */
         $packaging = $data['packaging'] ?? 30;
-        $type = $data['type'] ?? ProductType::Coffee;
 
         $product = Product::create([
             'type' => $type,
@@ -543,6 +560,7 @@ class CatalogSeeder extends Seeder
             [
                 'type' => ProductType::Grocery,
                 'name' => ['uk' => 'Оливкова олія Extra Virgin', 'ru' => 'Оливковое масло Extra Virgin'],
+                'brand' => 'frantoio-verde',
                 'slug' => ['uk' => 'olyvkova-oliia-extra-virgin', 'ru' => 'olivkovoe-maslo-extra-virgin'],
                 'short' => ['uk' => 'Нефільтрована олія першого холодного віджиму: трав’яний аромат і пікантна гірчинка.', 'ru' => 'Нефильтрованное масло первого холодного отжима: травяной аромат и пикантная горчинка.'],
                 'description' => ['uk' => '<p>Олія з оливок раннього збору, віджата механічним способом без нагрівання. Додавайте в салати, пасту та до хліба — нагрівання приглушує аромат.</p>', 'ru' => '<p>Масло из оливок раннего сбора, отжатое механическим способом без нагрева. Добавляйте в салаты, пасту и к хлебу — нагрев приглушает аромат.</p>'],
@@ -560,6 +578,7 @@ class CatalogSeeder extends Seeder
             [
                 'type' => ProductType::Grocery,
                 'name' => ['uk' => 'Шоколад чорний 70% какао', 'ru' => 'Шоколад тёмный 70% какао'],
+                'brand' => 'cacao-nero',
                 'slug' => ['uk' => 'shokolad-chornyi-70', 'ru' => 'shokolad-temnyj-70'],
                 'short' => ['uk' => 'Насичений смак какао з нотами червоних ягід і легкою гірчинкою.', 'ru' => 'Насыщенный вкус какао с нотами красных ягод и лёгкой горчинкой.'],
                 'description' => ['uk' => '<p>Плитка з какао-бобів одного походження: щільна, з довгим післясмаком. Чудово пасує до чашки фільтр-кави чи еспресо.</p>', 'ru' => '<p>Плитка из какао-бобов одного происхождения: плотная, с долгим послевкусием. Отлично подходит к чашке фильтр-кофе или эспрессо.</p>'],
@@ -577,6 +596,7 @@ class CatalogSeeder extends Seeder
             [
                 'type' => ProductType::Grocery,
                 'name' => ['uk' => 'Пармезан, витримка 24 місяці', 'ru' => 'Пармезан, выдержка 24 месяца'],
+                'brand' => 'latteria-emilia',
                 'slug' => ['uk' => 'parmezan-vytrymka-24-misiatsi', 'ru' => 'parmezan-vyderzhka-24-mesyaca'],
                 'short' => ['uk' => 'Твердий сир із зернистою текстурою та горіховим смаком.', 'ru' => 'Твёрдый сыр с зернистой текстурой и ореховым вкусом.'],
                 'description' => ['uk' => '<p>Витриманий сир із коров’ячого молока: натріть на пасту й різото або подавайте шматочками з медом і грушею. Фасований шматок у вакуумній упаковці.</p>', 'ru' => '<p>Выдержанный сыр из коровьего молока: натрите на пасту и ризотто или подавайте кусочками с мёдом и грушей. Фасованный кусок в вакуумной упаковке.</p>'],
@@ -595,6 +615,7 @@ class CatalogSeeder extends Seeder
             [
                 'type' => ProductType::Grocery,
                 'name' => ['uk' => 'Масло вершкове 82%', 'ru' => 'Масло сливочное 82%'],
+                'brand' => 'halytska-ferma',
                 'slug' => ['uk' => 'maslo-vershkove-82', 'ru' => 'maslo-slivochnoe-82'],
                 'short' => ['uk' => 'Солодковершкове масло високої жирності — для випічки та бутербродів.', 'ru' => 'Сладкосливочное масло высокой жирности — для выпечки и бутербродов.'],
                 'description' => ['uk' => '<p>Масло з пастеризованих вершків без рослинних жирів. Перед подачею дайте йому 10 хвилин постояти при кімнатній температурі.</p>', 'ru' => '<p>Масло из пастеризованных сливок без растительных жиров. Перед подачей дайте ему 10 минут постоять при комнатной температуре.</p>'],
@@ -612,6 +633,7 @@ class CatalogSeeder extends Seeder
             [
                 'type' => ProductType::Grocery,
                 'name' => ['uk' => 'Спагеті з твердих сортів пшениці', 'ru' => 'Спагетти из твёрдых сортов пшеницы'],
+                'brand' => 'pastificio-toscano',
                 'slug' => ['uk' => 'spaheti-z-tverdykh-sortiv-pshenytsi', 'ru' => 'spagetti-iz-tverdyh-sortov-pshenicy'],
                 'short' => ['uk' => 'Бронзова матриця й повільне сушіння: шорсткі спагеті, які добре тримають соус.', 'ru' => 'Бронзовая матрица и медленная сушка: шероховатые спагетти, которые хорошо держат соус.'],
                 'description' => ['uk' => '<p>Варіть 9–10 хвилин у підсоленій воді до стану al dente. Шорстка поверхня вбирає соус — від класичного помодоро до карбонари.</p>', 'ru' => '<p>Варите 9–10 минут в подсоленной воде до состояния al dente. Шероховатая поверхность впитывает соус — от классического помодоро до карбонары.</p>'],
@@ -630,6 +652,7 @@ class CatalogSeeder extends Seeder
             [
                 'type' => ProductType::Grocery,
                 'name' => ['uk' => 'Рис для різото Арборіо', 'ru' => 'Рис для ризотто Арборио'],
+                'brand' => 'pastificio-toscano',
                 'slug' => ['uk' => 'rys-dlia-rizoto-arborio', 'ru' => 'ris-dlya-rizotto-arborio'],
                 'short' => ['uk' => 'Крохмалистий італійський рис для кремового різото.', 'ru' => 'Крахмалистый итальянский рис для кремового ризотто.'],
                 'description' => ['uk' => '<p>Великі зерна Арборіо поступово віддають крохмаль, і різото стає кремовим, а серцевина залишається пружною. Варіть 16–18 хвилин, поступово додаючи бульйон.</p>', 'ru' => '<p>Крупные зёрна Арборио постепенно отдают крахмал, и ризотто становится кремовым, а сердцевина остаётся упругой. Варите 16–18 минут, постепенно добавляя бульон.</p>'],
@@ -647,6 +670,7 @@ class CatalogSeeder extends Seeder
             [
                 'type' => ProductType::Grocery,
                 'name' => ['uk' => 'Тунець в оливковій олії', 'ru' => 'Тунец в оливковом масле'],
+                'brand' => 'mar-azul',
                 'slug' => ['uk' => 'tunets-v-olyvkovii-olii', 'ru' => 'tunets-v-olivkovom-masle'],
                 'short' => ['uk' => 'Ніжні шматочки філе тунця — для салатів, пасти й бутербродів.', 'ru' => 'Нежные кусочки филе тунца — для салатов, пасты и бутербродов.'],
                 'description' => ['uk' => '<p>Філе жовтоперого тунця, консервоване в оливковій олії. Готовий до вживання: додайте до салату нісуаз або пасти з томатами.</p>', 'ru' => '<p>Филе желтопёрого тунца, консервированное в оливковом масле. Готов к употреблению: добавьте в салат нисуаз или пасту с томатами.</p>'],
@@ -665,6 +689,7 @@ class CatalogSeeder extends Seeder
             [
                 'type' => ProductType::Grocery,
                 'name' => ['uk' => 'Оливки Каламата без кісточки', 'ru' => 'Оливки Каламата без косточки'],
+                'brand' => 'olympia-grove',
                 'slug' => ['uk' => 'olyvky-kalamata-bez-kistochky', 'ru' => 'olivki-kalamata-bez-kostochki'],
                 'short' => ['uk' => 'Грецькі оливки з винним ароматом і м’якою соковитою текстурою.', 'ru' => 'Греческие оливки с винным ароматом и мягкой сочной текстурой.'],
                 'description' => ['uk' => '<p>Темно-фіолетові оливки сорту Каламата з Пелопоннесу, витримані в розсолі з винним оцтом. Для грецького салату, піци та закусок.</p>', 'ru' => '<p>Тёмно-фиолетовые оливки сорта Каламата с Пелопоннеса, выдержанные в рассоле с винным уксусом. Для греческого салата, пиццы и закусок.</p>'],

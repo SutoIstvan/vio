@@ -249,6 +249,61 @@ test('the in-stock switch hides products that are sold out', function () {
             ->where('listing.inStock', ['selected' => true, 'count' => 1, 'href' => url('kava-v-zernakh')]));
 });
 
+test('a price range in hryvnias narrows the products and keeps the page out of the index', function () {
+    $category = beansCategory();
+    Product::factory()->withVariant(30000)->inCategory($category)->create();
+    Product::factory()->withVariant(42000)->inCategory($category)->create(['name' => ['uk' => 'Середня']]);
+    Product::factory()->withVariant(55950)->inCategory($category)->create();
+
+    $response = $this->get('/kava-v-zernakh?price_from=400&price_to=500');
+
+    $response->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('products.total', 1)
+            ->where('products.data.0.name', 'Середня')
+            ->where('listing.price', ['min' => 300, 'max' => 560, 'from' => 400, 'to' => 500, 'url' => url('kava-v-zernakh')])
+            ->where('listing.activeFilters', [['label' => '400–500 ₴', 'href' => url('kava-v-zernakh')]]));
+
+    expect(headTag($response, 'robots'))->toContain('noindex, follow');
+});
+
+test('a price range entered the wrong way round is swapped', function () {
+    $category = beansCategory();
+    Product::factory()->withVariant(30000)->inCategory($category)->create();
+    Product::factory()->withVariant(42000)->inCategory($category)->create();
+
+    $this->get('/kava-v-zernakh?price_from=500&price_to=400')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('products.total', 1)
+            ->where('listing.price.from', 400)
+            ->where('listing.price.to', 500));
+});
+
+test('a filter value with a landing page stays on the category when a price is set too', function () {
+    $category = beansCategory();
+    ['ethiopia' => $ethiopia] = countries();
+    coffeeFrom($category, $ethiopia);
+    ethiopiaLanding($category, $ethiopia);
+
+    $this->get('/kava-v-zernakh?country=efiopiia&price_from=100')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('products.total', 1)
+            ->where('listing.activeFilters.0.href', url('kava-v-zernakh?price_from=100'))
+            ->where('listing.activeFilters.1', ['label' => 'від 100 ₴', 'href' => url('kava-v-zernakh/efiopiia')]));
+});
+
+test('a filter with a single option is still offered', function () {
+    $category = beansCategory();
+    ['ethiopia' => $ethiopia] = countries();
+    coffeeFrom($category, $ethiopia);
+
+    $this->get('/kava-v-zernakh')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('listing.facets.0.key', 'country')
+            ->has('listing.facets.0.values', 1));
+});
+
 test('renaming a category moves its subcategories and landings and redirects their old addresses', function () {
     $beans = beansCategory();
     $single = Category::factory()->childOf($beans)->create(['slug' => ['uk' => 'monosorty']]);

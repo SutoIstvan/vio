@@ -34,7 +34,6 @@ export default function Catalog({
     const { t, tc } = useTrans();
     const [filtersOpen, setFiltersOpen] = useState(false);
     const gridRef = useRef<HTMLDivElement>(null);
-    const hasFilters = listing.facets.length > 0;
 
     return (
         <>
@@ -63,39 +62,32 @@ export default function Catalog({
                     )}
 
                     <div className="lg:grid lg:grid-cols-[250px_1fr] lg:gap-10">
-                        {hasFilters && (
-                            <aside
-                                aria-label={t('storefront.catalog.filters')}
-                                className="hidden lg:block"
-                            >
-                                <div className="sticky top-28">
-                                    <FiltersPanel listing={listing} />
-                                </div>
-                            </aside>
-                        )}
+                        {/* Every listing has the same filters: stock, price, then its characteristics. */}
+                        <aside
+                            aria-label={t('storefront.catalog.filters')}
+                            className="hidden lg:block"
+                        >
+                            <div className="sticky top-28">
+                                <FiltersPanel listing={listing} />
+                            </div>
+                        </aside>
 
-                        <div className={hasFilters ? '' : 'lg:col-span-2'}>
+                        <div>
                             <div className="mb-6 flex items-center justify-between gap-4 border-b border-border/50 pb-5">
                                 <div className="flex items-center gap-4">
-                                    {hasFilters && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setFiltersOpen(true)}
-                                            className="vio-transition vio-shadow inline-flex items-center gap-2 rounded-full bg-card px-4 py-2.5 text-sm text-foreground lg:hidden"
-                                        >
-                                            <SlidersHorizontal className="h-4 w-4" />
-                                            {t('storefront.catalog.filters')}
-                                            {listing.activeFilters.length >
-                                                0 && (
-                                                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground">
-                                                    {
-                                                        listing.activeFilters
-                                                            .length
-                                                    }
-                                                </span>
-                                            )}
-                                        </button>
-                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setFiltersOpen(true)}
+                                        className="vio-transition vio-shadow inline-flex items-center gap-2 rounded-full bg-card px-4 py-2.5 text-sm text-foreground lg:hidden"
+                                    >
+                                        <SlidersHorizontal className="h-4 w-4" />
+                                        {t('storefront.catalog.filters')}
+                                        {listing.activeFilters.length > 0 && (
+                                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground">
+                                                {listing.activeFilters.length}
+                                            </span>
+                                        )}
+                                    </button>
                                     <span className="text-sm text-muted-foreground">
                                         {tc(
                                             'storefront.catalog.products_count',
@@ -185,58 +177,56 @@ export default function Catalog({
                 </div>
             </main>
 
-            {hasFilters && (
-                <Drawer
-                    open={filtersOpen}
-                    onOpenChange={setFiltersOpen}
-                    direction="left"
-                >
-                    {/* Portaled to <body>: re-applies the storefront theme itself. */}
-                    <DrawerContent className="storefront-theme h-full w-full font-sans text-foreground sm:max-w-sm">
-                        <div className="flex items-center justify-between border-b border-border/50 px-6 py-4">
-                            <DrawerTitle className="font-serif text-2xl font-normal">
-                                {t('storefront.catalog.filters')}
-                            </DrawerTitle>
-                            <DrawerDescription className="sr-only">
-                                {listing.heading}
-                            </DrawerDescription>
-                            <DrawerClose
-                                className="vio-transition p-2 text-foreground/70 hover:text-foreground"
-                                aria-label={t('storefront.catalog.close')}
-                            >
-                                <X className="h-5 w-5" />
-                            </DrawerClose>
-                        </div>
+            <Drawer
+                open={filtersOpen}
+                onOpenChange={setFiltersOpen}
+                direction="left"
+            >
+                {/* Portaled to <body>: re-applies the storefront theme itself. */}
+                <DrawerContent className="storefront-theme h-full w-full font-sans text-foreground sm:max-w-sm">
+                    <div className="flex items-center justify-between border-b border-border/50 px-6 py-4">
+                        <DrawerTitle className="font-serif text-2xl font-normal">
+                            {t('storefront.catalog.filters')}
+                        </DrawerTitle>
+                        <DrawerDescription className="sr-only">
+                            {listing.heading}
+                        </DrawerDescription>
+                        <DrawerClose
+                            className="vio-transition p-2 text-foreground/70 hover:text-foreground"
+                            aria-label={t('storefront.catalog.close')}
+                        >
+                            <X className="h-5 w-5" />
+                        </DrawerClose>
+                    </div>
 
-                        <div className="flex-1 overflow-y-auto px-6 py-4">
-                            <FiltersPanel listing={listing} preserveState />
-                        </div>
+                    <div className="flex-1 overflow-y-auto px-6 py-4">
+                        <FiltersPanel listing={listing} preserveState />
+                    </div>
 
-                        <div className="flex flex-col gap-2 border-t border-border/50 p-6">
-                            <button
-                                type="button"
-                                onClick={() => setFiltersOpen(false)}
-                                className="vio-transition w-full rounded-full bg-primary px-6 py-3.5 text-sm tracking-wide text-primary-foreground hover:bg-primary/90"
-                            >
-                                {tc(
-                                    'storefront.catalog.show_results',
-                                    products.total,
-                                )}
-                            </button>
-                            {listing.activeFilters.length > 0 && (
-                                <Link
-                                    href={listing.resetUrl}
-                                    preserveScroll
-                                    preserveState
-                                    className="vio-transition py-2 text-center text-sm text-muted-foreground hover:text-foreground"
-                                >
-                                    {t('storefront.catalog.reset')}
-                                </Link>
+                    <div className="flex flex-col gap-2 border-t border-border/50 p-6">
+                        <button
+                            type="button"
+                            onClick={() => setFiltersOpen(false)}
+                            className="vio-transition w-full rounded-full bg-primary px-6 py-3.5 text-sm tracking-wide text-primary-foreground hover:bg-primary/90"
+                        >
+                            {tc(
+                                'storefront.catalog.show_results',
+                                products.total,
                             )}
-                        </div>
-                    </DrawerContent>
-                </Drawer>
-            )}
+                        </button>
+                        {listing.activeFilters.length > 0 && (
+                            <Link
+                                href={listing.resetUrl}
+                                preserveScroll
+                                preserveState
+                                className="vio-transition py-2 text-center text-sm text-muted-foreground hover:text-foreground"
+                            >
+                                {t('storefront.catalog.reset')}
+                            </Link>
+                        )}
+                    </div>
+                </DrawerContent>
+            </Drawer>
 
             <Footer />
         </>

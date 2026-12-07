@@ -1,6 +1,7 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Check, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import type { FormEvent } from 'react';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import type { Facet, Listing } from '@/types';
@@ -14,7 +15,7 @@ export function FiltersPanel({
     listing,
     preserveState = false,
 }: {
-    listing: Pick<Listing, 'facets' | 'inStock'>;
+    listing: Pick<Listing, 'facets' | 'inStock' | 'price'>;
     /** Keep the page state (an open mobile sheet) while filtering. */
     preserveState?: boolean;
 }) {
@@ -37,6 +38,13 @@ export function FiltersPanel({
                     {listing.inStock.count}
                 </span>
             </Link>
+
+            <PriceFilter
+                // Reset the inputs when the applied range changes.
+                key={`${listing.price.from}-${listing.price.to}`}
+                price={listing.price}
+                preserveState={preserveState}
+            />
 
             {listing.facets.map((facet) => (
                 <FacetGroup
@@ -118,6 +126,90 @@ function FacetGroup({
                     ))}
                 </ul>
             )}
+        </section>
+    );
+}
+
+/**
+ * "From / to" in whole hryvnias, for any goods. The bounds of the listing
+ * are the placeholders; the range is added to the current filters' URL.
+ */
+function PriceFilter({
+    price,
+    preserveState,
+}: {
+    price: Listing['price'];
+    preserveState: boolean;
+}) {
+    const { t } = useTrans();
+    const id = useId();
+    const [from, setFrom] = useState(price.from?.toString() ?? '');
+    const [to, setTo] = useState(price.to?.toString() ?? '');
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        const [path, query = ''] = price.url.split('?');
+        const params = new URLSearchParams(query);
+
+        for (const [name, value] of [
+            ['price_from', from],
+            ['price_to', to],
+        ] as const) {
+            const digits = value.replace(/\D/g, '');
+
+            if (digits !== '') {
+                params.set(name, digits);
+            }
+        }
+
+        const search = params.toString();
+        router.visit(search === '' ? path : `${path}?${search}`, {
+            preserveScroll: true,
+            preserveState,
+        });
+    };
+
+    return (
+        <section className="border-b border-border/50 py-3">
+            <h3 className="py-2 text-sm font-medium text-foreground">
+                {t('storefront.catalog.price.label')}
+            </h3>
+            <form
+                onSubmit={submit}
+                className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2"
+            >
+                <label htmlFor={`${id}-from`} className="sr-only">
+                    {t('storefront.catalog.price.from')}
+                </label>
+                <input
+                    id={`${id}-from`}
+                    inputMode="numeric"
+                    value={from}
+                    onChange={(event) => setFrom(event.target.value)}
+                    placeholder={`${t('storefront.catalog.price.from')} ${price.min ?? ''}`.trim()}
+                    className="vio-transition w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+                />
+                <span aria-hidden="true" className="text-muted-foreground">
+                    –
+                </span>
+                <label htmlFor={`${id}-to`} className="sr-only">
+                    {t('storefront.catalog.price.to')}
+                </label>
+                <input
+                    id={`${id}-to`}
+                    inputMode="numeric"
+                    value={to}
+                    onChange={(event) => setTo(event.target.value)}
+                    placeholder={`${t('storefront.catalog.price.to')} ${price.max ?? ''}`.trim()}
+                    className="vio-transition w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+                />
+                <button
+                    type="submit"
+                    className="vio-transition col-span-3 rounded-xl bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90"
+                >
+                    {t('storefront.catalog.price.apply')}
+                </button>
+            </form>
         </section>
     );
 }

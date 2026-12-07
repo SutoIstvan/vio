@@ -13,6 +13,8 @@ use App\Models\Product;
 use App\Models\ProductAttribute;
 use App\Models\User;
 use Filament\Forms\Components\Repeater;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -56,6 +58,37 @@ test('an admin creates a coffee with its pack priced in hryvnias, categories and
         ->and($product->categories->modelKeys())->toBe([$category->id])
         ->and($product->attributeValues->modelKeys())->toBe([$ethiopia->id])
         ->and($product->search_text)->toContain('eth 250')->toContain('кава в зернах')->toContain('эфиопия');
+});
+
+test('product images are stored on the public disk', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    $undoRepeaterFake = Repeater::fake();
+
+    Livewire::test(CreateProduct::class)
+        ->fillForm([
+            'name' => ['uk' => 'Ефіопія Іргачеффе'],
+            'slug' => ['uk' => 'efiopiia-irhacheffe'],
+            'images' => [UploadedFile::fake()->image('ethiopia.png')],
+            'variants' => [[
+                'sku' => 'ETH-250',
+                'net_quantity' => 250,
+                'price' => '420',
+                'availability' => Availability::InStock,
+                'stock_qty' => 0,
+                'is_active' => true,
+            ]],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $undoRepeaterFake();
+    $media = Product::sole()->getFirstMedia('images');
+
+    expect($media)->not->toBeNull()
+        ->and($media->disk)->toBe('public');
+
+    Storage::disk('public')->assertExists($media->getPathRelativeToRoot());
 });
 
 test('an admin creates olive oil sold by volume with its food information', function () {

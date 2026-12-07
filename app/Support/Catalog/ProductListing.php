@@ -97,7 +97,9 @@ class ProductListing
      */
     public function isRefined(): bool
     {
-        return ! $this->sort->isDefault() || ! $this->filters->isEmpty() && $this->filters->soleValue() !== $this->preset;
+        return ! $this->sort->isDefault()
+            || $this->filters->hasPrice()
+            || ! $this->filters->isEmpty() && $this->filters->soleValue() !== $this->preset;
     }
 
     /**
@@ -192,8 +194,9 @@ class ProductListing
                 }
             }
 
-            // A group with a single choice filters nothing.
-            if (count($values) > 1 || isset($this->filters->groups[$key])) {
+            // Shown even with one value: every listing offers the same kind
+            // of filters, and a lone brand or country still tells something.
+            if ($values !== []) {
                 $facets[] = ['key' => $key, 'label' => $group['label'], 'values' => $values];
             }
         }
@@ -221,6 +224,30 @@ class ProductListing
     }
 
     /**
+     * The price range: bounds of the listing (given the other filters) as
+     * placeholders, the selected range, and the address without a price,
+     * to which the form adds price_from / price_to.
+     *
+     * @return array{min: int|null, max: int|null, from: int|null, to: int|null, url: string}
+     */
+    public function priceRange(): array
+    {
+        $others = $this->filters->withPrice(null, null);
+        $prices = array_column(array_filter(
+            $this->candidates(),
+            fn (array $candidate): bool => $candidate['price'] > 0 && $this->matches($candidate, $others),
+        ), 'price');
+
+        return [
+            'min' => $prices === [] ? null : intdiv(min($prices), 100),
+            'max' => $prices === [] ? null : (int) ceil(max($prices) / 100),
+            'from' => $this->filters->priceFrom,
+            'to' => $this->filters->priceTo,
+            'url' => $this->urlFor($others, $this->sort),
+        ];
+    }
+
+    /**
      * Chips of the selected values, each linking to the state without it.
      *
      * @return list<array{label: string, href: string}>
@@ -239,7 +266,31 @@ class ProductListing
             }
         }
 
+        if ($this->filters->hasPrice()) {
+            $chips[] = [
+                'label' => $this->priceLabel(),
+                'href' => $this->urlFor($this->filters->withPrice(null, null), $this->sort),
+            ];
+        }
+
         return $chips;
+    }
+
+    /**
+     * "200–500 ₴", "від 200 ₴", "до 500 ₴".
+     */
+    protected function priceLabel(): string
+    {
+        $from = $this->filters->priceFrom;
+        $to = $this->filters->priceTo;
+
+        $label = match (true) {
+            $from !== null && $to !== null => __('catalog.filters.price_between', ['from' => $from, 'to' => $to]),
+            $from !== null => __('catalog.filters.price_from', ['from' => $from]),
+            default => __('catalog.filters.price_to', ['to' => $to]),
+        };
+
+        return is_string($label) ? $label : '';
     }
 
     /**
@@ -281,6 +332,10 @@ class ProductListing
     protected function matches(array $candidate, FilterState $filters): bool
     {
         if ($filters->inStock && ! $candidate['available']) {
+            return false;
+        }
+
+        if ($filters->hasPrice() && ! $filters->allowsPrice($candidate['price'])) {
             return false;
         }
 

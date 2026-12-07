@@ -71,6 +71,14 @@ export type Listing = {
     landingLinks: Link[];
     facets: Facet[];
     inStock: { selected: boolean; count: number; href: string };
+    /** Whole hryvnias. min/max: the listing's bounds; url: the state without a price. */
+    price: {
+        min: number | null;
+        max: number | null;
+        from: number | null;
+        to: number | null;
+        url: string;
+    };
     activeFilters: Link[];
     sortOptions: { value: SortValue; selected: boolean; href: string }[];
     resetUrl: string;

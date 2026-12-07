@@ -54,5 +54,8 @@ return [
     // Pseudo-attributes of the catalog filters.
     'filters' => [
         'roast' => 'Обжарка',
+        'price_between' => ':from–:to ₴',
+        'price_from' => 'от :from ₴',
+        'price_to' => 'до :to ₴',
     ],
 ];
