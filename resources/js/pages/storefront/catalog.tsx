@@ -54,22 +54,22 @@ export default function Catalog({
                         )}
                     </header>
 
+                    {/* Mobile shortcut; on desktop the sidebar lists the categories. */}
                     {listing.subcategories.length > 0 && (
                         <ChipLinks
                             links={listing.subcategories}
-                            className="mb-10"
+                            className="mb-10 lg:hidden"
                         />
                     )}
 
                     <div className="lg:grid lg:grid-cols-[250px_1fr] lg:gap-10">
-                        {/* Every listing has the same filters: stock, price, then its characteristics. */}
+                        {/* Every listing has the same filters: categories, stock, price, then its characteristics. */}
+                        {/* Full height in the page flow: long filter lists stay reachable without an inner scroll. */}
                         <aside
                             aria-label={t('storefront.catalog.filters')}
                             className="hidden lg:block"
                         >
-                            <div className="sticky top-28">
-                                <FiltersPanel listing={listing} />
-                            </div>
+                            <FiltersPanel listing={listing} />
                         </aside>
 
                         <div>

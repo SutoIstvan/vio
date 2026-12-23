@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -70,4 +72,47 @@ function hreflangLinks(TestResponse $response): array
     preg_match_all('/hreflang="([^"]+)" href="([^"]+)"/', implode("\n", $response->inertiaProps('head')), $matches);
 
     return array_combine($matches[1], $matches[2]);
+}
+
+/**
+ * Answers Nova Poshta API calls by "Model.method": a list is the `data` of
+ * a successful answer, a string is an error, a closure gets the method
+ * properties and returns either. Any other request fails the test.
+ *
+ * @param  array<string, list<array<string, mixed>>|string|Closure(array<string, mixed>): (list<array<string, mixed>>|string)>  $answers
+ */
+function fakeNovaPoshta(array $answers): void
+{
+    config(['novaposhta.api_key' => 'test-key']);
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.novaposhta.ua/*' => function (Request $request) use ($answers) {
+            $method = $request['modelName'].'.'.$request['calledMethod'];
+
+            if (! array_key_exists($method, $answers)) {
+                throw new RuntimeException("Unexpected Nova Poshta call {$method}");
+            }
+
+            $answer = $answers[$method];
+            $answer = $answer instanceof Closure ? $answer((array) $request['methodProperties']) : $answer;
+
+            return Http::response(is_string($answer)
+                ? ['success' => false, 'data' => [], 'errors' => [$answer], 'errorCodes' => ['20000000000']]
+                : ['success' => true, 'data' => $answer, 'errors' => []]);
+        },
+    ]);
+}
+
+/**
+ * The Nova Poshta calls sent, in order: "Model.method" => properties.
+ *
+ * @return list<array{0: string, 1: array<string, mixed>}>
+ */
+function novaPoshtaCalls(): array
+{
+    return Http::recorded()
+        ->filter(fn (array $pair): bool => str_contains($pair[0]->url(), 'api.novaposhta.ua'))
+        ->map(fn (array $pair): array => [$pair[0]['modelName'].'.'.$pair[0]['calledMethod'], (array) $pair[0]['methodProperties']])
+        ->values()
+        ->all();
 }

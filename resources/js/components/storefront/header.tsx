@@ -51,9 +51,6 @@ export function Header() {
                         <Link href={localized(home())} className={navLinkClass}>
                             {t('storefront.nav.about')}
                         </Link>
-                        <Link href={localized(home())} className={navLinkClass}>
-                            {t('storefront.nav.brewing')}
-                        </Link>
                     </div>
 
                     {/* Logo — not an <h1>: every page has its own H1 for SEO */}
@@ -133,9 +130,6 @@ export function Header() {
                         )}
                         <Link href={localized(home())} className={navLinkClass}>
                             {t('storefront.nav.about')}
-                        </Link>
-                        <Link href={localized(home())} className={navLinkClass}>
-                            {t('storefront.nav.brewing')}
                         </Link>
                         <Link href={accountHref} className={navLinkClass}>
                             {t('storefront.nav.account')}

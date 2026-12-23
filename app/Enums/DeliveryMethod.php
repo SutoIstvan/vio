@@ -21,6 +21,18 @@ enum DeliveryMethod: string implements HasLabel
         return $this !== self::Courier;
     }
 
+    /**
+     * The kind of pickup point this method delivers to; null for the courier.
+     */
+    public function warehouseType(): ?NpWarehouseType
+    {
+        return match ($this) {
+            self::Warehouse => NpWarehouseType::Branch,
+            self::Postomat => NpWarehouseType::Postomat,
+            self::Courier => null,
+        };
+    }
+
     public function getLabel(): string
     {
         return match ($this) {

@@ -114,10 +114,16 @@ class CatalogSeeder extends Seeder
     /**
      * key => [uk name, ru name, uk slug, ru slug, parent key, intro uk, intro ru]
      *
+     * All kinds of goods are equally important: each is one top-level
+     * category, coffee included (its forms are subcategories).
+     *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string, 4: string|null, 5: string, 6: string}>
      */
     private const array CATEGORIES = [
-        'beans' => ['Кава в зернах', 'Кофе в зернах', 'kava-v-zernakh', 'kofe-v-zernah', null,
+        'coffee' => ['Кава', 'Кофе', 'kava', 'kofe', null,
+            'Кава в зернах, мелена та дріп-кава: моносорти й бленди для еспресо, фільтра та турки.',
+            'Кофе в зернах, молотый и дрип-кофе: моносорта и бленды для эспрессо, фильтра и турки.'],
+        'beans' => ['Кава в зернах', 'Кофе в зернах', 'kava-v-zernakh', 'kofe-v-zernah', 'coffee',
             'Свіжообсмажена кава в зернах: моносорти specialty та бленди для еспресо, фільтра й турки.',
             'Свежеобжаренный кофе в зернах: моносорта specialty и бленды для эспрессо, фильтра и турки.'],
         'mono' => ['Моносорти', 'Моносорта', 'monosorty', 'monosorta', 'beans',
@@ -132,21 +138,18 @@ class CatalogSeeder extends Seeder
         'filter' => ['Для фільтра', 'Для фильтра', 'dlia-filtra', 'dlya-filtra', 'beans',
             'Яскрава кава світлого обсмаження для V60, кемексу та аеропресу.',
             'Яркий кофе светлой обжарки для V60, кемекса и аэропресса.'],
-        'ground' => ['Мелена кава', 'Молотый кофе', 'melena-kava', 'molotyj-kofe', null,
+        'ground' => ['Мелена кава', 'Молотый кофе', 'melena-kava', 'molotyj-kofe', 'coffee',
             'Меляємо свіжу каву під ваш спосіб заварювання в день відправки.',
             'Мелем свежий кофе под ваш способ заваривания в день отправки.'],
-        'drip' => ['Дріп-кава', 'Дрип-кофе', 'drip-kava', 'drip-kofe', null,
+        'drip' => ['Дріп-кава', 'Дрип-кофе', 'drip-kava', 'drip-kofe', 'coffee',
             'Фільтр-пакети з меленою кавою: specialty-чашка без кавомолки за дві хвилини.',
             'Фильтр-пакеты с молотым кофе: specialty-чашка без кофемолки за две минуты.'],
-        'accessories' => ['Аксесуари', 'Аксессуары', 'aksesuary', 'aksessuary', null,
-            'Все для заварювання вдома: пуровери, фільтри, кавомолки.',
-            'Всё для заваривания дома: пуроверы, фильтры, кофемолки.'],
-        'sweets' => ['Шоколад і солодощі', 'Шоколад и сладости', 'shokolad-i-solodoshchi', 'shokolad-i-sladosti', null,
-            'Шоколад і солодощі до кави: від чорного шоколаду з високим вмістом какао до десертів.',
-            'Шоколад и сладости к кофе: от тёмного шоколада с высоким содержанием какао до десертов.'],
         'cheese' => ['Сири та вершкове масло', 'Сыры и сливочное масло', 'syry-ta-vershkove-maslo', 'syry-i-slivochnoe-maslo', null,
             'Витримані сири та вершкове масло у фасованих упаковках.',
             'Выдержанные сыры и сливочное масло в фасованных упаковках.'],
+        'sweets' => ['Шоколад і солодощі', 'Шоколад и сладости', 'shokolad-i-solodoshchi', 'shokolad-i-sladosti', null,
+            'Чорний і молочний шоколад, цукерки та десерти — до чаю, кави чи на подарунок.',
+            'Тёмный и молочный шоколад, конфеты и десерты — к чаю, кофе или в подарок.'],
         'oils' => ['Олія', 'Растительное масло', 'oliia', 'rastitelnoe-maslo', null,
             'Оливкова та інші олії першого холодного віджиму.',
             'Оливковое и другие масла первого холодного отжима.'],
@@ -165,6 +168,9 @@ class CatalogSeeder extends Seeder
         'olives' => ['Оливки та маслини', 'Оливки и маслины', 'olyvky-ta-maslyny', 'olivki-i-masliny', 'canned',
             'Оливки та маслини з кісточкою і без — для салатів, піци та закусок.',
             'Оливки и маслины с косточкой и без — для салатов, пиццы и закусок.'],
+        'accessories' => ['Аксесуари', 'Аксессуары', 'aksesuary', 'aksessuary', null,
+            'Все для заварювання вдома: пуровери, фільтри, кавомолки.',
+            'Всё для заваривания дома: пуроверы, фильтры, кофемолки.'],
     ];
 
     public function run(): void
@@ -424,7 +430,7 @@ class CatalogSeeder extends Seeder
                 'description' => ['uk' => '<p>Зерна найвищого кенійського класу АА з регіону Ньєрі на схилах гори Кенія. Сорти SL28 і SL34 дають соковиту ягідну кислотність, за яку кенійську каву люблять бариста всього світу.</p>', 'ru' => '<p>Зёрна высшего кенийского класса АА из региона Ньери на склонах горы Кения. Сорта SL28 и SL34 дают сочную ягодную кислотность, за которую кенийский кофе любят бариста всего мира.</p>'],
                 'region' => ['uk' => 'Ньєрі', 'ru' => 'Ньери'],
                 'variety' => ['uk' => 'SL28, SL34', 'ru' => 'SL28, SL34'],
-                'altitude' => [1700, 1900], 'roast' => RoastLevel::Light, 'sca' => 87.5, 'scales' => [5, 3, 4, 1], 'featured' => true,
+                'altitude' => [1700, 1900], 'roast' => RoastLevel::Light, 'sca' => 87.5, 'scales' => [5, 3, 4, 1],
                 'categories' => ['mono', 'filter'],
                 'attributes' => ["{$country}:keniia", "{$processing}:myta", "{$brew}:filtr", "{$brew}:aeropres", "{$flavor}:yahody", "{$flavor}:tsytrus"],
                 'variants' => [['KEN-NYE-250', 250, 460], ['KEN-NYE-500', 500, 860], ['KEN-NYE-1000', 1000, 1620]],
@@ -484,7 +490,7 @@ class CatalogSeeder extends Seeder
                 'description' => ['uk' => '<p>Класична бразильська кава натуральної обробки: м’яка, солодка, з горіховими нотами. Ідеальна основа для еспресо з молоком і кави в турці.</p>', 'ru' => '<p>Классический бразильский кофе натуральной обработки: мягкий, сладкий, с ореховыми нотами. Идеальная основа для эспрессо с молоком и кофе в турке.</p>'],
                 'region' => ['uk' => 'Серрадо Мінейро', 'ru' => 'Серрадо Минейро'],
                 'variety' => ['uk' => 'Мундо Ново, Катуаї', 'ru' => 'Мундо Ново, Катуаи'],
-                'altitude' => [900, 1200], 'roast' => RoastLevel::MediumDark, 'sca' => 83.0, 'scales' => [1, 4, 3, 3], 'featured' => true,
+                'altitude' => [900, 1200], 'roast' => RoastLevel::MediumDark, 'sca' => 83.0, 'scales' => [1, 4, 3, 3],
                 'categories' => ['mono', 'espresso', 'ground'],
                 'attributes' => ["{$country}:braziliia", "{$processing}:naturalna", "{$brew}:espreso", "{$brew}:turka", "{$brew}:heizerna-kavovarka", "{$brew}:french-pres", "{$flavor}:shokolad", "{$flavor}:horikh"],
                 'variants' => [['BRA-CER-250', 250, 310], ['BRA-CER-500', 500, 580], ['BRA-CER-1000', 1000, 1090]],
@@ -526,6 +532,7 @@ class CatalogSeeder extends Seeder
                 'slug' => ['uk' => 'keramichnyi-puruver-v60', 'ru' => 'keramicheskij-purover-v60'],
                 'short' => ['uk' => 'Воронка для заварювання фільтр-кави на 1–4 чашки.', 'ru' => 'Воронка для заваривания фильтр-кофе на 1–4 чашки.'],
                 'description' => ['uk' => '<p>Конічна форма зі спіральними ребрами та великим отвором дає контроль над швидкістю проливу. Кераміка довго тримає тепло.</p>', 'ru' => '<p>Коническая форма со спиральными рёбрами и большим отверстием даёт контроль над скоростью пролива. Керамика долго держит тепло.</p>'],
+                'featured' => true,
                 'categories' => ['accessories'],
                 'attributes' => ["{$brew}:filtr"],
                 'variants' => [['ACC-V60-02', null, 650]],
@@ -582,7 +589,7 @@ class CatalogSeeder extends Seeder
                 'slug' => ['uk' => 'shokolad-chornyi-70', 'ru' => 'shokolad-temnyj-70'],
                 'short' => ['uk' => 'Насичений смак какао з нотами червоних ягід і легкою гірчинкою.', 'ru' => 'Насыщенный вкус какао с нотами красных ягод и лёгкой горчинкой.'],
                 'description' => ['uk' => '<p>Плитка з какао-бобів одного походження: щільна, з довгим післясмаком. Чудово пасує до чашки фільтр-кави чи еспресо.</p>', 'ru' => '<p>Плитка из какао-бобов одного происхождения: плотная, с долгим послевкусием. Отлично подходит к чашке фильтр-кофе или эспрессо.</p>'],
-                'packaging' => 10,
+                'packaging' => 10, 'featured' => true,
                 'categories' => ['sweets'],
                 'variants' => [['CHO-DRK70-100', 100, 145]],
                 'food' => [
@@ -600,7 +607,9 @@ class CatalogSeeder extends Seeder
                 'slug' => ['uk' => 'parmezan-vytrymka-24-misiatsi', 'ru' => 'parmezan-vyderzhka-24-mesyaca'],
                 'short' => ['uk' => 'Твердий сир із зернистою текстурою та горіховим смаком.', 'ru' => 'Твёрдый сыр с зернистой текстурой и ореховым вкусом.'],
                 'description' => ['uk' => '<p>Витриманий сир із коров’ячого молока: натріть на пасту й різото або подавайте шматочками з медом і грушею. Фасований шматок у вакуумній упаковці.</p>', 'ru' => '<p>Выдержанный сыр из коровьего молока: натрите на пасту и ризотто или подавайте кусочками с мёдом и грушей. Фасованный кусок в вакуумной упаковке.</p>'],
-                'packaging' => 20,
+                'packaging' => 20, 'featured' => true,
+                // Brought from the importer for the buyer: shows the "on order" flow.
+                'availability' => Availability::OnOrder,
                 'categories' => ['cheese'],
                 'attributes' => ["{$country}:italiia"],
                 'variants' => [['CHS-PRM-200', 200, 340]],
@@ -637,7 +646,7 @@ class CatalogSeeder extends Seeder
                 'slug' => ['uk' => 'spaheti-z-tverdykh-sortiv-pshenytsi', 'ru' => 'spagetti-iz-tverdyh-sortov-pshenicy'],
                 'short' => ['uk' => 'Бронзова матриця й повільне сушіння: шорсткі спагеті, які добре тримають соус.', 'ru' => 'Бронзовая матрица и медленная сушка: шероховатые спагетти, которые хорошо держат соус.'],
                 'description' => ['uk' => '<p>Варіть 9–10 хвилин у підсоленій воді до стану al dente. Шорстка поверхня вбирає соус — від класичного помодоро до карбонари.</p>', 'ru' => '<p>Варите 9–10 минут в подсоленной воде до состояния al dente. Шероховатая поверхность впитывает соус — от классического помодоро до карбонары.</p>'],
-                'packaging' => 20,
+                'packaging' => 20, 'featured' => true,
                 'categories' => ['pasta'],
                 'attributes' => ["{$country}:italiia"],
                 'variants' => [['PAS-SPG-500', 500, 95]],
@@ -674,7 +683,7 @@ class CatalogSeeder extends Seeder
                 'slug' => ['uk' => 'tunets-v-olyvkovii-olii', 'ru' => 'tunets-v-olivkovom-masle'],
                 'short' => ['uk' => 'Ніжні шматочки філе тунця — для салатів, пасти й бутербродів.', 'ru' => 'Нежные кусочки филе тунца — для салатов, пасты и бутербродов.'],
                 'description' => ['uk' => '<p>Філе жовтоперого тунця, консервоване в оливковій олії. Готовий до вживання: додайте до салату нісуаз або пасти з томатами.</p>', 'ru' => '<p>Филе желтопёрого тунца, консервированное в оливковом масле. Готов к употреблению: добавьте в салат нисуаз или пасту с томатами.</p>'],
-                'packaging' => 40,
+                'packaging' => 40, 'featured' => true,
                 'categories' => ['tuna'],
                 'attributes' => ["{$country}:ispaniia"],
                 'variants' => [['TUN-OIL-160', 160, 135]],

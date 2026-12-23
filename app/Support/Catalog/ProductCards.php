@@ -2,6 +2,7 @@
 
 namespace App\Support\Catalog;
 
+use App\Enums\Availability;
 use App\Enums\Locale;
 use App\Models\AttributeValue;
 use App\Models\Product;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Collection;
  *     flavorNotes: list<array{label: string, color: string|null}>,
  *     roast: array{label: string, step: int}|null,
  *     available: bool,
+ *     onOrder: bool,
  *     defaultVariant: array{id: int, label: string|null, price: int, grindId: int|null}|null,
  * }
  */
@@ -113,6 +115,9 @@ class ProductCards
                 'step' => $product->roast_level->step(),
             ],
             'available' => $variants->contains(fn (ProductVariant $variant): bool => $variant->stockStatus()->isPurchasable()),
+            // Can be bought, but only from the supplier: none of its packs is in stock.
+            'onOrder' => $variants->contains(fn (ProductVariant $variant): bool => $variant->stockStatus() === Availability::OnOrder)
+                && ! $variants->contains(fn (ProductVariant $variant): bool => $variant->stockStatus()->isAvailableNow()),
             'defaultVariant' => $default === null ? null : [
                 'id' => $default->id,
                 'label' => $default->sizeLabel(),

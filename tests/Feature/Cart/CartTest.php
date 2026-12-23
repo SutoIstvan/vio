@@ -105,17 +105,32 @@ test('packs that cannot be sold are refused', function (array $variant, array $p
     'switched-off product' => [[], ['is_active' => false], '/cart/items', 'Цей товар зараз недоступний.'],
     'no Russian version, on the Russian site' => [[], [], '/ru/cart/items', 'Этот товар сейчас недоступен.'],
     'out of stock' => [['availability' => Availability::OutOfStock], [], '/cart/items', 'Цього товару немає в наявності.'],
-    'tracked and sold out' => [['track_stock' => true, 'stock_qty' => 0], [], '/cart/items', 'Цього товару немає в наявності.'],
+    'roasted to order from a counted stock, sold out' => [['availability' => Availability::RoastToOrder, 'track_stock' => true, 'stock_qty' => 0], [], '/cart/items', 'Цього товару немає в наявності.'],
 ]);
 
-test('a cart never holds more packs than are in stock', function () {
-    $variant = sellablePack(variant: ['track_stock' => true, 'stock_qty' => 3]);
+test('a cart never holds more packs roasted to order than the counted stock', function () {
+    $variant = sellablePack(variant: ['availability' => Availability::RoastToOrder, 'track_stock' => true, 'stock_qty' => 3]);
     $cart = guestCart();
 
     $this->post('/cart/items', ['variant_id' => $variant->id, 'quantity' => 2]);
     $this->post('/cart/items', ['variant_id' => $variant->id, 'quantity' => 2]);
 
     expect($cart->items()->sole()->quantity)->toBe(3);
+});
+
+test('packs beyond the counted stock go on order by themselves, and the cart shows what comes from the supplier', function () {
+    $variant = ProductVariant::factory()->stocked(2)->for(Product::factory())->create(['price' => 42000]);
+    $cart = guestCart();
+
+    $this->post('/cart/items', ['variant_id' => $variant->id, 'quantity' => 5])->assertSessionHasNoErrors();
+
+    expect($cart->items()->sole()->quantity)->toBe(5);
+    $this->get('/cart')->assertInertia(fn (Assert $page) => $page
+        ->where('cart.lines.0.quantity', 5)
+        ->where('cart.lines.0.problem', null)
+        ->where('cart.lines.0.onOrder', ['quantity' => 3, 'days' => ['min' => 3, 'max' => 6]])
+        ->where('cart.total', 210000)
+        ->where('cart.onOrder', ['quantity' => 3, 'days' => ['min' => 3, 'max' => 6], 'canShipInParts' => true]));
 });
 
 test('a line quantity is changed and the line removed', function () {
@@ -142,7 +157,7 @@ test('lines that cannot be bought are listed but not charged, and short stock cu
     guestCart([
         sellablePack(42000)->id => 2,
         sellablePack(30000, ['is_active' => false])->id => 1,
-        sellablePack(10000, ['track_stock' => true, 'stock_qty' => 1])->id => 3,
+        sellablePack(10000, ['availability' => Availability::RoastToOrder, 'track_stock' => true, 'stock_qty' => 1])->id => 3,
     ]);
 
     $this->get('/cart')->assertInertia(fn (Assert $page) => $page

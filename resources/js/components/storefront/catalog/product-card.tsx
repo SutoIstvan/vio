@@ -103,6 +103,11 @@ export function ProductCard({
                                                 )}
                                             </span>
                                         )}
+                                        {product.onOrder && (
+                                            <span className="w-full text-xs text-amber-700">
+                                                {t('storefront.on_order.badge')}
+                                            </span>
+                                        )}
                                     </div>
                                 ) : (
                                     <span className="text-sm text-muted-foreground">

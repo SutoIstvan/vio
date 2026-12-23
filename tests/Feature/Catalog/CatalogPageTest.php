@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Availability;
 use App\Enums\Locale;
 use App\Enums\ProductType;
 use App\Enums\RoastLevel;
@@ -97,6 +98,87 @@ test('a category lists the products of its subcategories, which live under its a
             ->where('listing.subcategories', [['label' => 'Моносорти', 'href' => url('kava-v-zernakh/monosorty')]]));
 });
 
+test('the catalog offers every category side by side with the number of its products', function () {
+    $coffee = Category::factory()->create(['name' => ['uk' => 'Кава'], 'slug' => ['uk' => 'kava'], 'position' => 1]);
+    $beans = Category::factory()->childOf($coffee)->create(['slug' => ['uk' => 'kava-v-zernakh']]);
+    $cheese = Category::factory()->create(['name' => ['uk' => 'Сири'], 'slug' => ['uk' => 'syry'], 'position' => 2]);
+    Category::factory()->create(['name' => ['uk' => 'Чай'], 'position' => 3]);
+    Product::factory()->count(2)->withVariant()->inCategory($beans)->create();
+    Product::factory()->withVariant()->inCategory($cheese)->create();
+
+    $this->get('/shop')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('listing.categories', [
+            'href' => url('shop'),
+            'count' => 3,
+            'current' => true,
+            'items' => [
+                ['label' => 'Кава', 'href' => url('kava'), 'count' => 2, 'selected' => false, 'current' => false, 'children' => []],
+                ['label' => 'Сири', 'href' => url('syry'), 'count' => 1, 'selected' => false, 'current' => false, 'children' => []],
+            ],
+        ]));
+});
+
+test('a category page opens its branch of the categories', function () {
+    $coffee = Category::factory()->create(['name' => ['uk' => 'Кава'], 'slug' => ['uk' => 'kava'], 'position' => 1]);
+    $beans = Category::factory()->childOf($coffee)->create(['name' => ['uk' => 'Кава в зернах'], 'slug' => ['uk' => 'kava-v-zernakh']]);
+    $cheese = Category::factory()->create(['position' => 2]);
+    Product::factory()->withVariant()->inCategory($beans)->create();
+    Product::factory()->withVariant()->inCategory($cheese)->create();
+
+    $this->get('/kava/kava-v-zernakh')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('listing.categories.current', false)
+            ->where('listing.categories.items.0.selected', true)
+            ->where('listing.categories.items.0.current', false)
+            ->where('listing.categories.items.0.children', [
+                ['label' => 'Кава в зернах', 'href' => url('kava/kava-v-zernakh'), 'count' => 1, 'selected' => true, 'current' => true, 'children' => []],
+            ])
+            ->where('listing.categories.items.1.selected', false));
+});
+
+test('the whole catalog takes turns between the categories', function () {
+    $coffee = Category::factory()->create(['position' => 1]);
+    $cheese = Category::factory()->create(['position' => 2]);
+    Product::factory()->count(3)->withVariant()->inCategory($coffee)->sequence(
+        ['name' => ['uk' => 'Кава 1'], 'position' => 1],
+        ['name' => ['uk' => 'Кава 2'], 'position' => 2],
+        ['name' => ['uk' => 'Кава 3'], 'position' => 3],
+    )->create();
+    Product::factory()->withVariant()->inCategory($cheese)->create(['name' => ['uk' => 'Сир'], 'position' => 4]);
+
+    $this->get('/shop')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('products.data', fn ($cards) => collect($cards)->pluck('name')->all() === ['Кава 1', 'Сир', 'Кава 2', 'Кава 3']));
+});
+
+test('the whole catalog offers only the filters most categories share', function () {
+    ['ethiopia' => $ethiopia, 'kenya' => $kenya] = countries();
+    coffeeFrom(Category::factory()->create(), $ethiopia, ['roast_level' => RoastLevel::Light]);
+    coffeeFrom(Category::factory()->create(), $ethiopia, ['roast_level' => RoastLevel::Dark]);
+    Product::factory()->grocery()->withVariant()->inCategory(Category::factory()->create())->hasAttached($kenya, relationship: 'attributeValues')->create();
+    Product::factory()->grocery()->withVariant()->inCategory(Category::factory()->create())->create();
+
+    $this->get('/shop')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('listing.facets', fn ($facets) => collect($facets)->pluck('key')->all() === ['country']));
+});
+
+test('a filter of a single category stays on the whole catalog while it is selected', function () {
+    ['ethiopia' => $ethiopia, 'kenya' => $kenya] = countries();
+    coffeeFrom(Category::factory()->create(), $ethiopia, ['roast_level' => RoastLevel::Light]);
+    Product::factory()->grocery()->withVariant()->inCategory(Category::factory()->create())->hasAttached($kenya, relationship: 'attributeValues')->create();
+
+    $this->get('/shop?roast=light')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('products.total', 1)
+            ->where('listing.facets', fn ($facets) => collect($facets)->pluck('key')->all() === ['country', 'roast']));
+});
+
 test('a category title names its lowest price', function () {
     $category = beansCategory();
     Product::factory()->withVariant(42000)->inCategory($category)->create();
@@ -188,6 +270,8 @@ test('a landing page is an indexable category narrowed to its filter value', fun
             ->where('products.total', 1)
             ->where('listing.facets.0.values.0.selected', true)
             ->where('listing.facets.0.values.0.href', url('kava-v-zernakh'))
+            ->where('listing.categories.items.0.selected', true)
+            ->where('listing.categories.items.0.current', false)
             ->where('breadcrumbs.1', ['label' => 'Кава в зернах', 'href' => url('kava-v-zernakh')]));
 
     expect(headTag($response, 'robots'))->toContain('index, follow')
@@ -238,10 +322,11 @@ test('a page beyond the last one is not found', function () {
     $this->get('/kava-v-zernakh?page=2')->assertNotFound();
 });
 
-test('the in-stock switch hides products that are sold out', function () {
+test('the in-stock switch hides products that are sold out or only on order', function () {
     $category = beansCategory();
     Product::factory()->withVariant()->inCategory($category)->create();
     Product::factory()->withVariant(attributes: ['track_stock' => true, 'stock_qty' => 0])->inCategory($category)->create();
+    Product::factory()->withVariant(attributes: ['availability' => Availability::OnOrder])->inCategory($category)->create();
 
     $this->get('/kava-v-zernakh?in_stock=1')
         ->assertInertia(fn (Assert $page) => $page

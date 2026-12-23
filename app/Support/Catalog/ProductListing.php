@@ -6,6 +6,7 @@ use App\Enums\Locale;
 use App\Enums\ProductSort;
 use App\Enums\RoastLevel;
 use App\Models\AttributeValue;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductAttribute;
 use App\Models\ProductVariant;
@@ -26,11 +27,15 @@ use Illuminate\Support\Collection;
  * one value that has a landing page (/kava-v-zernakh/efiopiia) links to
  * that page instead of a query string.
  *
+ * The whole catalog puts all kinds of goods on an equal footing: its
+ * default order takes turns between the top-level categories, and it
+ * offers only the filters most categories share.
+ *
  * @phpstan-import-type ProductCard from ProductCards
  *
  * @phpstan-type FacetValue array{value: string, label: string, color: string|null, count: int, selected: bool, href: string}
  * @phpstan-type Facet array{key: string, label: string, values: list<FacetValue>}
- * @phpstan-type Candidate array{id: int, groups: array<string, list<string>>, available: bool, price: int, featured: bool, position: int, createdAt: int}
+ * @phpstan-type Candidate array{id: int, groups: array<string, list<string>>, available: bool, price: int, featured: bool, position: int, createdAt: int, branch: int}
  */
 class ProductListing
 {
@@ -58,6 +63,7 @@ class ProductListing
      * @param  array<string, string>  $landings  "group:value" => landing page URL.
      * @param  array<string, mixed>  $query  The request's query parameters.
      * @param  array{0: string, 1: string}|null  $preset  The value a landing page is narrowed to.
+     * @param  bool  $wholeCatalog  Whether the listing spans every category (/shop).
      */
     public function __construct(
         protected Builder $scope,
@@ -66,6 +72,7 @@ class ProductListing
         array $query,
         protected array $landings = [],
         protected ?array $preset = null,
+        protected bool $wholeCatalog = false,
     ) {
         $this->attributes = ProductAttribute::query()
             ->where('is_filterable', true)
@@ -171,6 +178,12 @@ class ProductListing
         $facets = [];
 
         foreach ($this->groupDefinitions() as $key => $group) {
+            // Roast or flavour notes belong to one kind of goods: the whole
+            // catalog offers them once that category is chosen.
+            if ($this->wholeCatalog && ! isset($this->filters->groups[$key]) && ! $this->isShared($key)) {
+                continue;
+            }
+
             $others = $this->filters->withoutGroup($key);
             $values = [];
 
@@ -361,7 +374,52 @@ class ProductListing
             ProductSort::PriceDesc => [$b['price'], $a['id']] <=> [$a['price'], $b['id']],
         });
 
-        return $candidates;
+        return $this->wholeCatalog && $this->sort === ProductSort::Popular
+            ? $this->takingTurns($candidates)
+            : $candidates;
+    }
+
+    /**
+     * The first product of each top-level category, then the second of
+     * each, and so on: no kind of goods fills the first page by itself.
+     *
+     * @param  list<Candidate>  $candidates  Sorted within each category.
+     * @return list<Candidate>
+     */
+    protected function takingTurns(array $candidates): array
+    {
+        $turnsTaken = [];
+        $queue = [];
+
+        foreach ($candidates as $candidate) {
+            $turn = $turnsTaken[$candidate['branch']] = ($turnsTaken[$candidate['branch']] ?? 0) + 1;
+            $queue[] = ['key' => [$turn, $candidate['branch']], 'candidate' => $candidate];
+        }
+
+        usort($queue, fn (array $a, array $b): int => $a['key'] <=> $b['key']);
+
+        return array_column($queue, 'candidate');
+    }
+
+    /**
+     * Whether most top-level categories of the listing have products with
+     * a value in the filter group: country or brand apply to most goods,
+     * brewing method only to coffee and its accessories.
+     */
+    protected function isShared(string $group): bool
+    {
+        $branches = [];
+        $using = [];
+
+        foreach ($this->candidates() as $candidate) {
+            $branches[$candidate['branch']] = true;
+
+            if (($candidate['groups'][$group] ?? []) !== []) {
+                $using[$candidate['branch']] = true;
+            }
+        }
+
+        return count($using) * 2 > count($branches);
     }
 
     /**
@@ -374,15 +432,16 @@ class ProductListing
         }
 
         $groupOfAttribute = $this->attributes->pluck('code', 'id');
+        $branchOf = $this->wholeCatalog ? $this->branchRanks() : [];
 
         $products = (clone $this->scope)
             ->with([
                 'activeVariants:id,product_id,price,availability,track_stock,stock_qty,is_active',
                 'attributeValues:attribute_values.id,attribute_values.product_attribute_id,attribute_values.slug',
             ])
-            ->get(['products.id', 'products.roast_level', 'products.is_featured', 'products.position', 'products.created_at']);
+            ->get(['products.id', 'products.primary_category_id', 'products.roast_level', 'products.is_featured', 'products.position', 'products.created_at']);
 
-        return $this->candidates = array_values($products->map(function (Product $product) use ($groupOfAttribute): array {
+        return $this->candidates = array_values($products->map(function (Product $product) use ($groupOfAttribute, $branchOf): array {
             $groups = [];
 
             foreach ($product->attributeValues as $value) {
@@ -402,13 +461,42 @@ class ProductListing
             return [
                 'id' => $product->id,
                 'groups' => $groups,
-                'available' => $variants->contains(fn (ProductVariant $variant): bool => $variant->stockStatus()->isPurchasable()),
+                // "In stock only" leaves out goods on order: they come from the supplier.
+                'available' => $variants->contains(fn (ProductVariant $variant): bool => $variant->stockStatus()->isAvailableNow()),
                 'price' => (int) $variants->min('price'),
                 'featured' => $product->is_featured,
                 'position' => $product->position,
                 'createdAt' => (int) $product->created_at?->getTimestamp(),
+                // Products without a category make a group of their own, last.
+                'branch' => $branchOf[$product->primary_category_id] ?? PHP_INT_MAX,
             ];
         })->all());
+    }
+
+    /**
+     * Category id => the place of its top-level category among the
+     * top-level categories.
+     *
+     * @return array<int, int>
+     */
+    protected function branchRanks(): array
+    {
+        $categories = Category::query()->ordered()->get(['id', 'parent_id']);
+        $parentOf = $categories->pluck('parent_id', 'id')->all();
+        $rankOfRoot = $categories->whereNull('parent_id')->pluck('id')->flip()->all();
+        $ranks = [];
+
+        foreach (array_keys($parentOf) as $id) {
+            $root = $id;
+
+            for ($depth = 0; isset($parentOf[$root]) && $depth < 10; $depth++) {
+                $root = $parentOf[$root];
+            }
+
+            $ranks[$id] = $rankOfRoot[$root] ?? PHP_INT_MAX;
+        }
+
+        return $ranks;
     }
 
     /**

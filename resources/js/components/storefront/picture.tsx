@@ -1,4 +1,4 @@
-import { Coffee } from 'lucide-react';
+import { ShoppingBasket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { PictureData } from '@/types';
 
@@ -63,7 +63,10 @@ export function ProductImage({ image, name, ...props }: ProductImageProps) {
                 props.className,
             )}
         >
-            <Coffee className="h-1/4 w-1/4 text-primary/35" strokeWidth={1} />
+            <ShoppingBasket
+                className="h-1/4 w-1/4 text-primary/35"
+                strokeWidth={1}
+            />
         </div>
     );
 }

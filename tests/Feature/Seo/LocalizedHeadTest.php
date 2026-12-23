@@ -11,7 +11,7 @@ test('the russian home page is served under /ru with its own head', function () 
     $response->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('storefront/home')->where('locale', 'ru'));
 
-    expect(headTag($response, 'title'))->toContain('Vio — свежеобжаренный кофе с доставкой по Украине</title>')
+    expect(headTag($response, 'title'))->toContain('Vio — кофе, сыры, сладости и бакалея с доставкой по Украине</title>')
         ->and(headTag($response, 'canonical'))->toContain('href="'.url('ru').'"')
         ->and(headTag($response, 'og:locale'))->toContain('content="ru_UA"')
         ->and(headTag($response, 'og:locale:alternate:uk'))->toContain('content="uk_UA"');

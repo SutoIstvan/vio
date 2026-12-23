@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { CheckCircle2, Phone, PhoneOff, Truck } from 'lucide-react';
+import { CheckCircle2, Clock, Phone, PhoneOff, Truck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Footer } from '@/components/storefront/footer';
 import { Header } from '@/components/storefront/header';
@@ -7,7 +7,7 @@ import { useLocalizedRoute } from '@/hooks/use-localized-route';
 import { useTrans } from '@/hooks/use-trans';
 import { formatMoney, formatPhone } from '@/lib/format';
 import { shop } from '@/routes';
-import type { OrderConfirmation } from '@/types';
+import type { OrderConfirmation, OrderPart } from '@/types';
 
 /** "Thank you" page of a placed order (noindex). */
 export default function OrderConfirmationPage({
@@ -15,8 +15,12 @@ export default function OrderConfirmationPage({
 }: {
     order: OrderConfirmation;
 }) {
-    const { t } = useTrans();
+    const { t, tc } = useTrans();
     const localized = useLocalizedRoute();
+    // Goods on order wait in this order or in a part split off from it.
+    const onOrderDays =
+        [order, ...order.parts].find((part) => part.onOrderDays !== null)
+            ?.onOrderDays ?? null;
 
     return (
         <>
@@ -44,63 +48,43 @@ export default function OrderConfirmationPage({
                     </div>
 
                     <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
-                        <section className="vio-shadow rounded-3xl bg-card p-6">
-                            <h2 className="mb-5 font-serif text-2xl text-foreground">
-                                {t('storefront.order.items')}
-                            </h2>
-                            <ul className="divide-y divide-border/50">
-                                {order.lines.map((line) => (
-                                    <li
-                                        key={line.id}
-                                        className="flex justify-between gap-4 py-3 text-sm"
-                                    >
-                                        <div>
-                                            <p className="font-medium text-foreground">
-                                                {line.name}
-                                            </p>
-                                            <p className="text-muted-foreground">
-                                                {[line.size, line.grind]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                                {' · '}
-                                                {line.quantity} ×{' '}
-                                                {formatMoney(line.unitPrice)}
-                                            </p>
-                                        </div>
-                                        <span className="font-medium whitespace-nowrap text-foreground">
-                                            {formatMoney(line.total)}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
+                        <div className="space-y-6">
+                            <section className="vio-shadow rounded-3xl bg-card p-6">
+                                <h2 className="mb-5 font-serif text-2xl text-foreground">
+                                    {t('storefront.order.items')}
+                                </h2>
+                                <OrderLines
+                                    order={order}
+                                    promoCode={order.promoCode}
+                                />
+                            </section>
 
-                            <dl className="mt-4 space-y-2 border-t border-border/50 pt-4 text-sm">
-                                <div className="flex justify-between text-muted-foreground">
-                                    <dt>{t('storefront.cart.subtotal')}</dt>
-                                    <dd>{formatMoney(order.subtotal)}</dd>
-                                </div>
-                                {order.discount > 0 && (
-                                    <div className="flex justify-between text-muted-foreground">
-                                        <dt>
-                                            {t('storefront.cart.discount')}
-                                            {order.promoCode &&
-                                                ` (${order.promoCode})`}
-                                        </dt>
-                                        <dd>−{formatMoney(order.discount)}</dd>
-                                    </div>
-                                )}
-                                <div className="flex justify-between gap-4 text-muted-foreground">
-                                    <dt>{t('storefront.cart.shipping')}</dt>
-                                    <dd className="text-right">
-                                        {t('storefront.cart.shipping_note')}
-                                    </dd>
-                                </div>
-                                <div className="flex justify-between text-base font-medium text-foreground">
-                                    <dt>{t('storefront.cart.total')}</dt>
-                                    <dd>{formatMoney(order.total)}</dd>
-                                </div>
-                            </dl>
-                        </section>
+                            {order.parts.map((part) => (
+                                <section
+                                    key={part.number}
+                                    className="vio-shadow rounded-3xl bg-card p-6"
+                                >
+                                    <h2 className="mb-2 font-serif text-2xl text-foreground">
+                                        {t('storefront.order.part.title', {
+                                            number: part.number,
+                                        })}
+                                    </h2>
+                                    {part.onOrderDays !== null && (
+                                        <p className="mb-4 text-sm text-muted-foreground">
+                                            {tc(
+                                                'storefront.order.part.text',
+                                                part.onOrderDays.max,
+                                                { ...part.onOrderDays },
+                                            )}
+                                        </p>
+                                    )}
+                                    <OrderLines
+                                        order={part}
+                                        promoCode={order.promoCode}
+                                    />
+                                </section>
+                            ))}
+                        </div>
 
                         <div className="space-y-6">
                             <InfoCard title={t('storefront.order.recipient')}>
@@ -133,18 +117,30 @@ export default function OrderConfirmationPage({
                             {t('storefront.order.next_steps')}
                         </h2>
                         <ul className="space-y-3 text-sm text-foreground">
-                            <li className="flex gap-3">
-                                {order.doNotCall ? (
-                                    <PhoneOff className="h-5 w-5 shrink-0 text-primary" />
-                                ) : (
-                                    <Phone className="h-5 w-5 shrink-0 text-primary" />
-                                )}
-                                {t(
-                                    order.doNotCall
-                                        ? 'storefront.order.steps.no_call'
-                                        : 'storefront.order.steps.call',
-                                )}
-                            </li>
+                            {onOrderDays !== null ? (
+                                // The manager always calls about goods on order.
+                                <li className="flex gap-3">
+                                    <Clock className="h-5 w-5 shrink-0 text-primary" />
+                                    {tc(
+                                        'storefront.order.steps.on_order',
+                                        onOrderDays.max,
+                                        { ...onOrderDays },
+                                    )}
+                                </li>
+                            ) : (
+                                <li className="flex gap-3">
+                                    {order.doNotCall ? (
+                                        <PhoneOff className="h-5 w-5 shrink-0 text-primary" />
+                                    ) : (
+                                        <Phone className="h-5 w-5 shrink-0 text-primary" />
+                                    )}
+                                    {t(
+                                        order.doNotCall
+                                            ? 'storefront.order.steps.no_call'
+                                            : 'storefront.order.steps.call',
+                                    )}
+                                </li>
+                            )}
                             <li className="flex gap-3">
                                 <Truck className="h-5 w-5 shrink-0 text-primary" />
                                 {t('storefront.order.steps.shipping')}
@@ -164,6 +160,95 @@ export default function OrderConfirmationPage({
             </main>
 
             <Footer />
+        </>
+    );
+}
+
+/** Lines and totals of an order or of a part split off from it. */
+function OrderLines({
+    order,
+    promoCode,
+}: {
+    order: OrderConfirmation | OrderPart;
+    promoCode: string | null;
+}) {
+    const { t } = useTrans();
+    // The manager calls to confirm prices of the goods on order.
+    const isEstimate = order.status === 'awaiting_stock';
+
+    return (
+        <>
+            <ul className="divide-y divide-border/50">
+                {order.lines.map((line) => (
+                    <li
+                        key={line.id}
+                        className="flex justify-between gap-4 py-3 text-sm"
+                    >
+                        <div>
+                            <p className="font-medium text-foreground">
+                                {line.name}
+                            </p>
+                            <p className="text-muted-foreground">
+                                {[line.size, line.grind]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                {' · '}
+                                {line.quantity} × {formatMoney(line.unitPrice)}
+                            </p>
+                            {line.onOrder && (
+                                <p className="mt-1 flex items-center gap-1.5 text-amber-700">
+                                    <Clock
+                                        className="h-3.5 w-3.5 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    {t('storefront.on_order.badge')}
+                                </p>
+                            )}
+                        </div>
+                        <span className="font-medium whitespace-nowrap text-foreground">
+                            {formatMoney(line.total)}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+
+            <dl className="mt-4 space-y-2 border-t border-border/50 pt-4 text-sm">
+                <div className="flex justify-between text-muted-foreground">
+                    <dt>{t('storefront.cart.subtotal')}</dt>
+                    <dd>{formatMoney(order.subtotal)}</dd>
+                </div>
+                {order.discount > 0 && (
+                    <div className="flex justify-between text-muted-foreground">
+                        <dt>
+                            {t('storefront.cart.discount')}
+                            {promoCode && ` (${promoCode})`}
+                        </dt>
+                        <dd>−{formatMoney(order.discount)}</dd>
+                    </div>
+                )}
+                <div className="flex justify-between gap-4 text-muted-foreground">
+                    <dt>{t('storefront.cart.shipping')}</dt>
+                    <dd className="text-right">
+                        {t('storefront.cart.shipping_note')}
+                    </dd>
+                </div>
+                <div className="flex justify-between text-base font-medium text-foreground">
+                    <dt>
+                        {t(
+                            isEstimate
+                                ? 'storefront.on_order.estimated_total'
+                                : 'storefront.cart.total',
+                        )}
+                    </dt>
+                    <dd>{formatMoney(order.total)}</dd>
+                </div>
+            </dl>
+
+            {isEstimate && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                    {t('storefront.on_order.call_note')}
+                </p>
+            )}
         </>
     );
 }

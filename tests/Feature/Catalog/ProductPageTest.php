@@ -172,16 +172,48 @@ test('an unbranded grocery has no brand, and an internal code is not a GTIN', fu
     expect(productSchema($this->get('/rys')))->not->toContain('"brand"')->not->toContain('"gtin"');
 });
 
-test('a sold-out pack is shown and marked as out of stock', function () {
+test('a pack taken off sale is shown and marked as out of stock', function () {
+    $product = ethiopiaCoffee();
+    $product->variants()->update(['availability' => Availability::OutOfStock, 'track_stock' => true, 'stock_qty' => 0]);
+
+    $response = $this->get('/efiopiia-irhacheffe');
+
+    $response->assertInertia(fn (Assert $page) => $page
+        ->where('product.variants.0.availability', ['value' => 'out_of_stock', 'label' => Availability::OutOfStock->getLabel()])
+        ->where('product.variants.0.onOrder', null));
+
+    expect(productSchema($response))->toContain('"availability":"https://schema.org/OutOfStock"');
+});
+
+test('a counted pack goes on order by itself once the shelf is empty, and is offered to Google as a back order', function () {
     $product = ethiopiaCoffee();
     $product->variants()->update(['track_stock' => true, 'stock_qty' => 0]);
 
     $response = $this->get('/efiopiia-irhacheffe');
 
     $response->assertInertia(fn (Assert $page) => $page
-        ->where('product.variants.0.availability', ['value' => 'out_of_stock', 'label' => Availability::OutOfStock->getLabel()]));
+        ->where('product.variants.0.availability', ['value' => 'on_order', 'label' => 'Під замовлення'])
+        ->where('product.variants.0.onOrder', ['days' => ['min' => 3, 'max' => 6], 'inStock' => null]));
 
-    expect(productSchema($response))->toContain('"availability":"https://schema.org/OutOfStock"');
+    expect(productSchema($response))->toContain('"availability":"https://schema.org/BackOrder"');
+});
+
+test('a counted pack is in stock while packs are left on the shelf', function () {
+    $product = ethiopiaCoffee();
+    $product->variants()->update(['track_stock' => true, 'stock_qty' => 3]);
+
+    $this->get('/efiopiia-irhacheffe')->assertInertia(fn (Assert $page) => $page
+        ->where('product.variants.0.availability.value', 'in_stock')
+        ->where('product.variants.0.onOrder', ['days' => ['min' => 3, 'max' => 6], 'inStock' => 3]));
+});
+
+test('a pack set to "on order" by hand is always brought from the supplier', function () {
+    $product = ethiopiaCoffee();
+    $product->variants()->update(['availability' => Availability::OnOrder]);
+
+    $this->get('/efiopiia-irhacheffe')->assertInertia(fn (Assert $page) => $page
+        ->where('product.variants.0.availability.value', 'on_order')
+        ->where('product.variants.0.onOrder', ['days' => ['min' => 3, 'max' => 6], 'inStock' => null]));
 });
 
 test('a product that is not for sale is not found', function (Closure $makeProduct, string $path) {

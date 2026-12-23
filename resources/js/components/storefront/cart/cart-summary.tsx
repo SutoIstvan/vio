@@ -53,7 +53,7 @@ export function MinOrderProgress({ cart }: { cart: Cart }) {
  * receipt, so it is a note rather than a sum.
  */
 export function CartTotals({ cart }: { cart: Cart }) {
-    const { t } = useTrans();
+    const { t, tc } = useTrans();
     const { removePromoCode } = useCart();
 
     return (
@@ -99,9 +99,23 @@ export function CartTotals({ cart }: { cart: Cart }) {
             </div>
 
             <div className="flex justify-between border-t border-border/50 pt-2 text-base font-medium text-foreground">
-                <span>{t('storefront.cart.total')}</span>
+                <span>
+                    {t(
+                        cart.onOrder === null
+                            ? 'storefront.cart.total'
+                            : 'storefront.on_order.estimated_total',
+                    )}
+                </span>
                 <span>{formatMoney(cart.total)}</span>
             </div>
+
+            {cart.onOrder !== null && (
+                <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                    {tc('storefront.on_order.summary', cart.onOrder.days.max, {
+                        ...cart.onOrder.days,
+                    })}
+                </p>
+            )}
         </div>
     );
 }

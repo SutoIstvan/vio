@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\FilterLanding;
 use App\Models\Page;
 use App\Models\Product;
+use App\Support\NovaPoshta\NovaPoshtaClient;
 use App\Support\Seo\AlternateUrls;
 use App\Support\Seo\HreflangTags;
 use Carbon\CarbonImmutable;
@@ -29,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(AlternateUrls::class);
+        $this->app->bind(NovaPoshtaClient::class, fn (): NovaPoshtaClient => NovaPoshtaClient::fromConfig());
     }
 
     /**

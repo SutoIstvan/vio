@@ -74,7 +74,7 @@ class CheckoutController extends Controller
                 'cart' => __('storefront.checkout.errors.empty'),
             ]);
 
-            $order = $placeOrder->handle($cart, $request->details(), $locale, $request->user(), [
+            $order = $placeOrder->handle($cart, $request->details($locale), $locale, $request->user(), [
                 'ip' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);

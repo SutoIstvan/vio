@@ -1,3 +1,5 @@
+import type { BackorderDays } from './cart';
+
 /** Mirrors App\Support\Media\ResponsivePicture::fromMedia(). */
 export type PictureData = {
     /** WebP fallback (or the original until conversions are ready). */
@@ -25,6 +27,8 @@ export type ProductCardData = {
     flavorNotes: FlavorNote[];
     roast: RoastData | null;
     available: boolean;
+    /** Sold only on order: no pack is in stock. */
+    onOrder: boolean;
     defaultVariant: {
         id: number;
         label: string | null;
@@ -62,11 +66,32 @@ export type Facet = {
 
 export type SortValue = 'popular' | 'new' | 'price_asc' | 'price_desc';
 
+/** Mirrors App\Support\Catalog\CategoryNavigation. */
+export type CategoryNode = {
+    label: string;
+    href: string;
+    /** Products in the category and its subcategories. */
+    count: number;
+    /** The page is this category, a landing in it or one of its subcategories. */
+    selected: boolean;
+    /** The page is this very category. */
+    current: boolean;
+    /** Only the selected branch is opened. */
+    children: CategoryNode[];
+};
+
 export type Listing = {
     heading: string;
     intro: string | null;
     /** Sanitized HTML; only on the first page. */
     seoText: string | null;
+    /** Every top-level category side by side; href/count/current: the whole catalog. */
+    categories: {
+        href: string;
+        count: number;
+        current: boolean;
+        items: CategoryNode[];
+    };
     subcategories: Link[];
     landingLinks: Link[];
     facets: Facet[];
@@ -106,9 +131,14 @@ export type VariantData = {
     /** Kopecks per 100 g / 100 ml; only when there are several pack sizes. */
     unitPrice: { price: number; per: string } | null;
     availability: {
-        value: 'in_stock' | 'roast_to_order' | 'out_of_stock';
+        value: 'in_stock' | 'roast_to_order' | 'on_order' | 'out_of_stock';
         label: string;
     };
+    /**
+     * Packs beyond the shelf come from the supplier in min–max days; null
+     * when the pack can't go on order. inStock: packs on the shelf, sold first.
+     */
+    onOrder: { days: BackorderDays; inStock: number | null } | null;
 };
 
 export type ProductDetails = {

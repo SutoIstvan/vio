@@ -13,6 +13,14 @@ enum Availability: string implements HasColor, HasLabel
     /** Not on the shelf, but roasted fresh for the order. */
     case RoastToOrder = 'roast_to_order';
 
+    /**
+     * Brought from the supplier for the buyer: ships in a few days, and the
+     * manager calls about the price and availability. A tracked pack "in
+     * stock" goes on order by itself once the shelf is empty.
+     */
+    case OnOrder = 'on_order';
+
+    /** Taken off sale: can't be bought, not even on order. */
     case OutOfStock = 'out_of_stock';
 
     public function getLabel(): string
@@ -25,6 +33,7 @@ enum Availability: string implements HasColor, HasLabel
         return match ($this) {
             self::InStock => 'success',
             self::RoastToOrder => 'warning',
+            self::OnOrder => 'info',
             self::OutOfStock => 'gray',
         };
     }
@@ -53,11 +62,21 @@ enum Availability: string implements HasColor, HasLabel
         return $this !== self::OutOfStock;
     }
 
+    /**
+     * Sent without waiting for a supplier: what the "in stock only"
+     * catalog filter shows.
+     */
+    public function isAvailableNow(): bool
+    {
+        return $this === self::InStock || $this === self::RoastToOrder;
+    }
+
     public function toSchema(): OfferAvailability
     {
         return match ($this) {
             self::InStock => OfferAvailability::InStock,
             self::RoastToOrder => OfferAvailability::MadeToOrder,
+            self::OnOrder => OfferAvailability::BackOrder,
             self::OutOfStock => OfferAvailability::OutOfStock,
         };
     }

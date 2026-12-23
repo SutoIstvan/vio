@@ -30,4 +30,20 @@ class ProductVariantFactory extends Factory
     {
         return $this->state(['availability' => Availability::OutOfStock]);
     }
+
+    /**
+     * Brought from the supplier for the buyer, never kept on the shelf.
+     */
+    public function onOrder(): static
+    {
+        return $this->state(['availability' => Availability::OnOrder]);
+    }
+
+    /**
+     * $quantity packs on the shelf, counted; beyond them, the pack is on order.
+     */
+    public function stocked(int $quantity): static
+    {
+        return $this->state(['track_stock' => true, 'stock_qty' => $quantity]);
+    }
 }

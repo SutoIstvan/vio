@@ -4,6 +4,7 @@ namespace App\Support\Cart;
 
 use App\Enums\Locale;
 use App\Support\Media\ResponsivePicture;
+use App\Support\Orders\BackorderTime;
 
 /**
  * The `cart` prop shared with every storefront page
@@ -23,6 +24,7 @@ use App\Support\Media\ResponsivePicture;
  *     maxQuantity: int,
  *     total: int,
  *     problem: string|null,
+ *     onOrder: array{quantity: int, days: array{min: int, max: int}}|null,
  * }
  * @phpstan-type CartProps array{
  *     count: int,
@@ -33,6 +35,7 @@ use App\Support\Media\ResponsivePicture;
  *     promo: array{code: string, error: string|null}|null,
  *     minOrder: array{total: int, remaining: int},
  *     canCheckOut: bool,
+ *     onOrder: array{quantity: int, days: array{min: int, max: int}, canShipInParts: bool}|null,
  * }
  */
 class CartData
@@ -57,6 +60,11 @@ class CartData
                 'remaining' => $cart->remainingToMinimum(),
             ],
             'canCheckOut' => $cart->canCheckOut(),
+            'onOrder' => $cart->quantityOnOrder() === 0 ? null : [
+                'quantity' => $cart->quantityOnOrder(),
+                'days' => BackorderTime::days(),
+                'canShipInParts' => $cart->canShipInParts(),
+            ],
         ];
     }
 
@@ -84,6 +92,10 @@ class CartData
             'maxQuantity' => $line->maxQuantity,
             'total' => $line->total(),
             'problem' => $line->problem,
+            'onOrder' => $line->quantityOnOrder === 0 ? null : [
+                'quantity' => $line->quantityOnOrder,
+                'days' => BackorderTime::days(),
+            ],
         ];
     }
 }

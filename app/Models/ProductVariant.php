@@ -120,16 +120,41 @@ class ProductVariant extends Model
     }
 
     /**
-     * The availability shown to buyers: a tracked variant that ran out is
-     * out of stock even if it is still marked "in stock".
+     * The availability shown to buyers. A tracked variant is in stock while
+     * packs are left on the shelf and goes on order by itself when they run
+     * out; only "out of stock" set by hand stops the sales.
      */
     public function stockStatus(): Availability
     {
-        if ($this->track_stock && $this->stock_qty <= 0 && $this->availability === Availability::InStock) {
-            return Availability::OutOfStock;
+        if ($this->track_stock && $this->canBeOrdered()) {
+            return $this->stock_qty > 0 ? Availability::InStock : Availability::OnOrder;
         }
 
         return $this->availability;
+    }
+
+    /**
+     * Whether a buyer may order more packs than are on the shelf: any
+     * tracked pack in stock, and any pack sold on order.
+     */
+    public function canBeOrdered(): bool
+    {
+        return $this->availability === Availability::OnOrder
+            || ($this->availability === Availability::InStock && $this->track_stock);
+    }
+
+    /**
+     * How many of $quantity packs are not on the shelf and come from the
+     * supplier. Their stock goes below zero when ordered: a negative stock
+     * is what the shop owes to buyers.
+     */
+    public function packsOnOrder(int $quantity): int
+    {
+        if (! $this->canBeOrdered()) {
+            return 0;
+        }
+
+        return $this->track_stock ? max(0, $quantity - max(0, $this->stock_qty)) : $quantity;
     }
 
     /**

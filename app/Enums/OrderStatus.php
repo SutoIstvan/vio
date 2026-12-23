@@ -17,6 +17,13 @@ enum OrderStatus: string implements HasColor, HasLabel
     /** Placed with card payment; waits for the money. */
     case AwaitingPayment = 'awaiting_payment';
 
+    /**
+     * Has goods on order: waits for them to come from the supplier and for
+     * their price to be confirmed (ConfirmBackorder), then goes on as if
+     * just placed.
+     */
+    case AwaitingStock = 'awaiting_stock';
+
     case Confirmed = 'confirmed';
 
     /** Being roasted and packed. */
@@ -51,9 +58,11 @@ enum OrderStatus: string implements HasColor, HasLabel
         return match ($this) {
             self::New => [self::AwaitingPayment, self::Confirmed, self::Cancelled],
             self::AwaitingPayment => [self::Confirmed, self::Cancelled],
+            self::AwaitingStock => [self::AwaitingPayment, self::New, self::Cancelled],
             self::Confirmed => [self::Processing, self::Cancelled],
             self::Processing => [self::Shipped, self::Cancelled],
-            self::Shipped => [self::InTransit, self::Arrived, self::Delivered, self::Refused],
+            // Back to processing when the waybill is deleted before handover.
+            self::Shipped => [self::InTransit, self::Arrived, self::Delivered, self::Refused, self::Processing],
             self::InTransit => [self::Arrived, self::Delivered, self::Refused],
             self::Arrived => [self::Delivered, self::Refused],
             self::Delivered => [self::Completed, self::Returned],
@@ -72,6 +81,7 @@ enum OrderStatus: string implements HasColor, HasLabel
         return match ($this) {
             self::New => 'Новий',
             self::AwaitingPayment => 'Очікує оплату',
+            self::AwaitingStock => 'Очікує надходження',
             self::Confirmed => 'Підтверджено',
             self::Processing => 'Обсмажуємо / збираємо',
             self::Shipped => 'Відправлено',
@@ -88,7 +98,7 @@ enum OrderStatus: string implements HasColor, HasLabel
     public function getColor(): string
     {
         return match ($this) {
-            self::New, self::AwaitingPayment => 'warning',
+            self::New, self::AwaitingPayment, self::AwaitingStock => 'warning',
             self::Confirmed, self::Processing => 'info',
             self::Shipped, self::InTransit, self::Arrived => 'primary',
             self::Delivered, self::Completed => 'success',

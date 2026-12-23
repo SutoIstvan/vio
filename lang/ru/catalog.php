@@ -26,6 +26,7 @@ return [
     'availability' => [
         'in_stock' => 'В наличии',
         'roast_to_order' => 'Обжарим под заказ',
+        'on_order' => 'Под заказ',
         'out_of_stock' => 'Нет в наличии',
     ],
 

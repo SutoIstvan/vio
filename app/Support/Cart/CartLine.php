@@ -24,11 +24,21 @@ final readonly class CartLine
         public int $maxQuantity,
         public int $unitPrice,
         public ?string $problem,
+        /** Of $quantity, packs not on the shelf: brought from the supplier. */
+        public int $quantityOnOrder = 0,
     ) {}
 
     public function isPurchasable(): bool
     {
         return $this->problem !== self::UNAVAILABLE && $this->problem !== self::OUT_OF_STOCK;
+    }
+
+    /**
+     * Packs on the shelf, sent without waiting for the supplier.
+     */
+    public function quantityAvailableNow(): int
+    {
+        return $this->quantity - $this->quantityOnOrder;
     }
 
     public function total(): int

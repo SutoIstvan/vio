@@ -20,7 +20,15 @@ export type CartLine = {
     /** 0 for lines that can't be bought. */
     total: number;
     problem: CartLineProblem | null;
+    /**
+     * Packs of `quantity` brought from the supplier in min–max days; the
+     * manager calls about their price. Null when all are in stock.
+     */
+    onOrder: { quantity: number; days: BackorderDays } | null;
 };
+
+/** How long goods on order take: "3–6 days" (App\Support\Orders\BackorderTime). */
+export type BackorderDays = { min: number; max: number };
 
 /** The shared `cart` prop (App\Support\Cart\CartData). */
 export type Cart = {
@@ -34,4 +42,13 @@ export type Cart = {
     promo: { code: string; error: string | null } | null;
     minOrder: { total: number; remaining: number };
     canCheckOut: boolean;
+    /**
+     * Packs on order and the longest supply time; canShipInParts: some goods
+     * are in stock and may be sent at once. Null when everything is in stock.
+     */
+    onOrder: {
+        quantity: number;
+        days: BackorderDays;
+        canShipInParts: boolean;
+    } | null;
 };

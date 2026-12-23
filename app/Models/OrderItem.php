@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $grind_name
  * @property int $unit_price
  * @property int $quantity
+ * @property bool $is_backorder
  * @property int $total
  * @property-read Order $order
  * @property-read ProductVariant|null $variant
@@ -48,7 +49,15 @@ class OrderItem extends Model
         'grind_name',
         'unit_price',
         'quantity',
+        'is_backorder',
         'total',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_backorder' => false,
     ];
 
     /**
@@ -59,6 +68,7 @@ class OrderItem extends Model
         return [
             'unit_price' => 'integer',
             'quantity' => 'integer',
+            'is_backorder' => 'boolean',
             'total' => 'integer',
         ];
     }

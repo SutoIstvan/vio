@@ -8,6 +8,13 @@ return [
     // this much. Delivery is always paid by the buyer to Nova Poshta.
     'min_order_total' => (int) env('SHOP_MIN_ORDER_TOTAL', 100000),
 
+    // Goods "on order" (not on the shelf, brought from the supplier) ship
+    // within this many days; the manager calls about price and availability.
+    'backorder' => [
+        'min_days' => (int) env('SHOP_BACKORDER_MIN_DAYS', 3),
+        'max_days' => (int) env('SHOP_BACKORDER_MAX_DAYS', 6),
+    ],
+
     'cart' => [
         // Guest carts are found by this cookie and kept this many days.
         'cookie' => 'cart_token',

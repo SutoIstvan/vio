@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\GrindOption;
+use App\Models\NpWarehouse;
 use App\Models\Order;
 use App\Models\Page;
 use App\Models\Product;
@@ -50,21 +51,24 @@ function checkoutCart(ProductVariant $variant, int $quantity = 3, ?GrindOption $
 }
 
 /**
- * A valid checkout form for goods worth $total.
+ * A valid checkout form for goods worth $total, delivered to branch №12
+ * in Kyiv (unless $overrides choose another point).
  *
  * @param  array<string, mixed>  $overrides
  * @return array<string, mixed>
  */
 function checkoutForm(int $total = 126000, array $overrides = []): array
 {
+    $branch = NpWarehouse::query()->where('number', '12')->first() ?? NpWarehouse::factory()->create();
+
     return [
         'phone' => '067 123 45 67',
         'first_name' => 'Олена',
         'last_name' => 'Коваленко',
         'email' => 'olena@example.com',
         'delivery_method' => DeliveryMethod::Warehouse->value,
-        'city' => 'Київ',
-        'warehouse' => 'Відділення №12',
+        'city_ref' => $branch->city_ref,
+        'warehouse_ref' => $branch->ref,
         'payment_method' => 'card',
         'do_not_call' => false,
         'total' => $total,
@@ -117,7 +121,9 @@ test('placing an order copies the cart, writes off stock, counts the promo code 
         ->locale->toBe(Locale::Uk)
         ->phone->toBe('+380671234567')
         ->customerName()->toBe('Коваленко Олена Петрівна')
-        ->deliveryAddress()->toBe('Київ, Відділення №12')
+        ->deliveryAddress()->toBe('Київ, Відділення №12: вул. Хрещатик, 22')
+        ->np_city_ref->toBe(NpWarehouse::sole()->city_ref)
+        ->np_warehouse_ref->toBe(NpWarehouse::sole()->ref)
         ->do_not_call->toBeTrue()
         ->subtotal->toBe(126000)
         ->discount_total->toBe(12600)
@@ -136,21 +142,156 @@ test('placing an order copies the cart, writes off stock, counts the promo code 
         ->toBe(['from_status' => null, 'to_status' => OrderStatus::AwaitingPayment]);
 });
 
+/**
+ * A cart of 2 packs in stock (840 ₴) and 3 packs of olive oil with 1 left
+ * on the shelf (900 ₴): the other 2 go on order.
+ *
+ * @return array{0: ProductVariant, 1: ProductVariant, 2: Cart}
+ */
+function cartWithGoodsOnOrder(): array
+{
+    $inStock = coffeePack(42000, ['sku' => 'ETH-250', 'track_stock' => true, 'stock_qty' => 10]);
+    $onOrder = ProductVariant::factory()
+        ->stocked(1)
+        ->for(Product::factory()->withRussian())
+        ->create(['sku' => 'OIL-500', 'price' => 30000]);
+    $cart = checkoutCart($inStock, 2);
+    CartItem::factory()->for($cart)->create(['product_variant_id' => $onOrder->id, 'quantity' => 3]);
+
+    return [$inStock, $onOrder, $cart];
+}
+
+test('goods on order wait for the supplier in one order with the goods in stock, and the manager calls', function () {
+    [$inStock, $onOrder] = cartWithGoodsOnOrder();
+
+    $response = $this->post('/checkout', checkoutForm(174000, ['quantity_on_order' => 2, 'do_not_call' => true]));
+
+    $order = Order::sole();
+    $response->assertRedirect("/checkout/thank-you/{$order->uuid}");
+    expect($order)
+        ->status->toBe(OrderStatus::AwaitingStock)
+        ->backorder_days->toBe(6)
+        ->do_not_call->toBeFalse()
+        ->subtotal->toBe(174000)
+        ->total->toBe(174000)
+        ->and($order->items->map->only(['sku', 'quantity', 'is_backorder', 'total'])->all())->toBe([
+            ['sku' => 'ETH-250', 'quantity' => 2, 'is_backorder' => false, 'total' => 84000],
+            ['sku' => 'OIL-500', 'quantity' => 1, 'is_backorder' => false, 'total' => 30000],
+            ['sku' => 'OIL-500', 'quantity' => 2, 'is_backorder' => true, 'total' => 60000],
+        ])
+        ->and($inStock->fresh()->stock_qty)->toBe(8)
+        // Below zero: two packs are owed to the buyer.
+        ->and($onOrder->fresh()->stock_qty)->toBe(-2);
+});
+
+test('the buyer has the goods in stock sent at once and the goods on order placed as a second order', function () {
+    [, , $cart] = cartWithGoodsOnOrder();
+    $promo = PromoCode::factory()->create(['code' => 'VIO10', 'value' => 10]);
+    $cart->promoCode()->associate($promo)->save();
+
+    $response = $this->post('/checkout', checkoutForm(156600, ['quantity_on_order' => 2, 'ship_in_parts' => true]));
+
+    $first = Order::query()->whereNull('parent_id')->sole();
+    $second = Order::query()->whereNotNull('parent_id')->sole();
+    $response->assertRedirect("/checkout/thank-you/{$first->uuid}");
+    expect($first)
+        ->status->toBe(OrderStatus::AwaitingPayment)
+        ->backorder_days->toBeNull()
+        ->subtotal->toBe(114000)
+        ->discount_total->toBe(11400)
+        ->total->toBe(102600)
+        ->promo_code_id->toBe($promo->id)
+        ->and($first->items->map->only(['sku', 'quantity', 'is_backorder'])->all())->toBe([
+            ['sku' => 'ETH-250', 'quantity' => 2, 'is_backorder' => false],
+            ['sku' => 'OIL-500', 'quantity' => 1, 'is_backorder' => false],
+        ]);
+    expect($second)
+        ->parent_id->toBe($first->id)
+        ->status->toBe(OrderStatus::AwaitingStock)
+        ->backorder_days->toBe(6)
+        ->subtotal->toBe(60000)
+        ->discount_total->toBe(6000)
+        ->total->toBe(54000)
+        ->promo_code->toBe('VIO10')
+        ->promo_code_id->toBeNull()
+        ->and($second->items->map->only(['sku', 'quantity', 'is_backorder'])->all())->toBe([
+            ['sku' => 'OIL-500', 'quantity' => 2, 'is_backorder' => true],
+        ]);
+    expect($promo->fresh()->used_count)->toBe(1);
+});
+
+test('the thank-you page shows the goods on order sent later as a second order', function () {
+    cartWithGoodsOnOrder();
+    $this->post('/checkout', checkoutForm(174000, ['quantity_on_order' => 2, 'ship_in_parts' => true]));
+    $first = Order::query()->whereNull('parent_id')->sole();
+    $second = Order::query()->whereNotNull('parent_id')->sole();
+
+    $response = $this->get("/checkout/thank-you/{$first->uuid}");
+
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('order.onOrderDays', null)
+        ->has('order.lines', 2)
+        ->where('order.parts.0.number', $second->number)
+        ->where('order.parts.0.status', 'awaiting_stock')
+        ->where('order.parts.0.onOrderDays', ['min' => 3, 'max' => 6])
+        ->where('order.parts.0.lines.0.onOrder', true)
+        ->where('order.parts.0.total', 60000));
+});
+
+test('the order is refused when goods went on order after the page was shown', function () {
+    $variant = ProductVariant::factory()->stocked(3)->for(Product::factory()->withRussian())->create(['price' => 42000]);
+    $cart = checkoutCart($variant);
+    $variant->update(['stock_qty' => 1]);
+
+    $this->post('/checkout', checkoutForm(126000))
+        ->assertSessionHasErrors(['cart' => 'Кошик змінився: перевірте ціни й наявність і підтвердьте замовлення ще раз.']);
+
+    expect(Order::count())->toBe(0)
+        ->and($cart->fresh())->not->toBeNull();
+});
+
 test('a courier order keeps the street address and no branch', function () {
     checkoutCart(coffeePack());
+    $streetRef = (string) Str::uuid();
 
     $this->post('/checkout', checkoutForm(overrides: [
         'delivery_method' => DeliveryMethod::Courier->value,
-        'warehouse' => 'Відділення №12',
+        'street_ref' => $streetRef,
         'street' => 'вул. Хрещатик',
         'house' => '22',
         'flat' => '5',
     ]));
 
     expect(Order::sole())
+        ->np_warehouse_ref->toBeNull()
         ->np_warehouse_name->toBeNull()
+        ->np_street_ref->toBe($streetRef)
         ->deliveryAddress()->toBe('Київ, вул. Хрещатик, 22, кв. 5');
 });
+
+test('an order from the Russian page keeps the place names in Russian', function () {
+    checkoutCart(coffeePack());
+
+    $this->post('/ru/checkout', checkoutForm())->assertSessionHasNoErrors();
+
+    expect(Order::sole()->deliveryAddress())->toBe('Киев, Отделение №12: ул. Крещатик, 22');
+});
+
+test('the pickup point must be of the chosen city and kind', function (Closure $point) {
+    checkoutCart(coffeePack());
+    $kyiv = NpWarehouse::factory()->create();
+
+    $this->post('/checkout', checkoutForm(overrides: [
+        'city_ref' => $kyiv->city_ref,
+        'warehouse_ref' => $point($kyiv)->ref,
+    ]))->assertSessionHasErrors(['warehouse_ref' => 'Оберіть відділення або поштомат зі списку.']);
+
+    expect(Order::count())->toBe(0);
+})->with([
+    'a branch of another city' => [fn () => NpWarehouse::factory()->number('7')->create()],
+    'a parcel locker for branch delivery' => [fn (NpWarehouse $kyiv) => NpWarehouse::factory()->postomat()->create(['city_ref' => $kyiv->city_ref])],
+    'a closed branch' => [fn (NpWarehouse $kyiv) => NpWarehouse::factory()->number('7')->create(['city_ref' => $kyiv->city_ref, 'is_active' => false])],
+]);
 
 test('the checkout form is validated', function (array $overrides, string $field, ?string $message) {
     checkoutCart(coffeePack());
@@ -162,7 +303,9 @@ test('the checkout form is validated', function (array $overrides, string $field
 })->with([
     'foreign phone' => [['phone' => '+48 601 234 567'], 'phone', 'Вкажіть український номер, наприклад +38 (067) 123-45-67.'],
     'latin name' => [['first_name' => 'Olena'], 'first_name', 'Кирилицею, як у документі: так Нова пошта видасть посилку.'],
-    'no branch' => [['warehouse' => ''], 'warehouse', null],
+    'no city' => [['city_ref' => ''], 'city_ref', 'Оберіть місто зі списку.'],
+    'a city typed by hand' => [['city_ref' => 'Київ'], 'city_ref', 'Оберіть місто зі списку.'],
+    'no branch' => [['warehouse_ref' => ''], 'warehouse_ref', 'Оберіть відділення або поштомат зі списку.'],
     'courier without a street' => [['delivery_method' => 'np_courier', 'house' => '1'], 'street', null],
     'cash on delivery, not offered yet' => [['payment_method' => 'cod'], 'payment_method', null],
     'honeypot filled' => [['website' => 'https://spam.example'], 'website', null],

@@ -9,6 +9,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int|null $number
  * @property string $uuid
+ * @property int|null $parent_id
  * @property int|null $user_id
  * @property Locale $locale
  * @property OrderStatus $status
@@ -36,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $email
  * @property string|null $comment
  * @property bool $do_not_call
+ * @property int|null $backorder_days
  * @property int $subtotal
  * @property int $discount_total
  * @property int $shipping_total
@@ -51,6 +54,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $np_street_name
  * @property string|null $np_house
  * @property string|null $np_flat
+ * @property string|null $ttn
+ * @property string|null $ttn_ref
+ * @property int|null $np_delivery_cost
+ * @property int|null $np_status_code
+ * @property string|null $np_status_text
+ * @property CarbonImmutable|null $np_status_updated_at
+ * @property string|null $np_scan_sheet_ref
+ * @property string|null $np_scan_sheet_number
  * @property string|null $ip
  * @property string|null $user_agent
  * @property CarbonImmutable|null $paid_at
@@ -63,6 +74,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, OrderStatusChange> $statusChanges
  * @property-read User|null $user
  * @property-read PromoCode|null $promoCode
+ * @property-read Order|null $parent
+ * @property-read Collection<int, Order> $children
  */
 class Order extends Model
 {
@@ -80,6 +93,7 @@ class Order extends Model
      */
     protected $fillable = [
         'uuid',
+        'parent_id',
         'user_id',
         'locale',
         'status',
@@ -93,6 +107,7 @@ class Order extends Model
         'email',
         'comment',
         'do_not_call',
+        'backorder_days',
         'subtotal',
         'discount_total',
         'shipping_total',
@@ -123,10 +138,14 @@ class Order extends Model
             'payment_method' => PaymentMethod::class,
             'delivery_method' => DeliveryMethod::class,
             'do_not_call' => 'boolean',
+            'backorder_days' => 'integer',
             'subtotal' => 'integer',
             'discount_total' => 'integer',
             'shipping_total' => 'integer',
             'total' => 'integer',
+            'np_delivery_cost' => 'integer',
+            'np_status_code' => 'integer',
+            'np_status_updated_at' => 'immutable_datetime',
             'paid_at' => 'immutable_datetime',
             'shipped_at' => 'immutable_datetime',
             'delivered_at' => 'immutable_datetime',
@@ -148,6 +167,51 @@ class Order extends Model
     public function getRouteKeyName(): string
     {
         return 'uuid';
+    }
+
+    /**
+     * Orders whose parcel is on its way: np:track asks Nova Poshta about them.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeTrackable(Builder $query): void
+    {
+        $query->whereNotNull('ttn')->whereIn('status', [OrderStatus::Shipped, OrderStatus::InTransit, OrderStatus::Arrived]);
+    }
+
+    /**
+     * Orders a waybill can be made for: confirmed and not sent yet.
+     */
+    public function canCreateWaybill(): bool
+    {
+        return $this->ttn === null && in_array($this->status, [OrderStatus::Confirmed, OrderStatus::Processing], true);
+    }
+
+    /**
+     * The public Nova Poshta tracking page of the parcel.
+     */
+    public function trackingUrl(): ?string
+    {
+        return $this->ttn === null ? null : 'https://novaposhta.ua/tracking/?cargo_number='.$this->ttn;
+    }
+
+    /**
+     * When its goods on order are due from the supplier; null for orders
+     * without such goods.
+     */
+    public function backorderDueOn(): ?CarbonImmutable
+    {
+        return $this->backorder_days === null ? null : $this->created_at?->addDays($this->backorder_days)->startOfDay();
+    }
+
+    /**
+     * Totals after the line prices changed: the discount stays as it was
+     * when the order was placed.
+     */
+    public function recalculateTotals(): void
+    {
+        $this->subtotal = (int) $this->items()->sum('total');
+        $this->total = max(0, $this->subtotal - $this->discount_total);
     }
 
     /**
@@ -180,6 +244,27 @@ class Order extends Model
     public function promoCode(): BelongsTo
     {
         return $this->belongsTo(PromoCode::class);
+    }
+
+    /**
+     * The order this one was split from: it holds the goods that were in
+     * stock and was sent first.
+     *
+     * @return BelongsTo<Order, $this>
+     */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    /**
+     * Orders split from this one: the goods on order, sent later.
+     *
+     * @return HasMany<Order, $this>
+     */
+    public function children(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id')->orderBy('id');
     }
 
     /**

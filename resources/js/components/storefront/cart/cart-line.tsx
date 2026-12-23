@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import type { CartLine } from '@/types';
 import { useCart } from '../cart-context';
 import { ProductImage } from '../picture';
+import { OnOrderNote } from './on-order-note';
 
 type CartLineItemProps = {
     line: CartLine;
@@ -72,6 +73,7 @@ export function CartLineItem({
                 {details !== '' && (
                     <p className="text-sm text-muted-foreground">{details}</p>
                 )}
+                <OnOrderNote line={line} className="mt-1" />
                 {line.problem !== null && (
                     <p className="mt-1 text-sm text-destructive">
                         {t(`storefront.cart.problems.${line.problem}`, {

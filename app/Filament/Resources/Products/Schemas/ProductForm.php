@@ -13,6 +13,7 @@ use App\Models\Category;
 use App\Models\GrindOption;
 use App\Models\Product;
 use App\Models\ProductAttribute;
+use App\Support\Orders\BackorderTime;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
@@ -167,14 +168,21 @@ class ProductForm
                             ->label('Наявність')
                             ->options(fn (Get $get): array => Availability::optionsFor(self::type($get, '../../type')))
                             ->default(Availability::InStock->value)
+                            ->helperText(sprintf(
+                                'Закінчився залишок — товар сам стає «під замовлення» (%d–%d дн., менеджер телефонує щодо ціни та наявності). «Немає в наявності» — зняти з продажу.',
+                                BackorderTime::minDays(),
+                                BackorderTime::maxDays(),
+                            ))
                             ->required(),
                         TextInput::make('stock_qty')
                             ->label('Залишок')
                             ->numeric()
-                            ->default(0),
+                            ->default(0)
+                            ->helperText('Мінус — стільки вже замовили понад залишок (під замовлення).'),
                         Toggle::make('track_stock')
                             ->label('Враховувати залишок')
-                            ->helperText('При нулі — «немає в наявності».')
+                            ->default(true)
+                            ->helperText('Вимкнено — залишок не враховується, на сайті завжди обраний статус.')
                             ->inline(false),
                         LocalizedFields::money('cost_price', 'Собівартість'),
                         TextInput::make('barcode')

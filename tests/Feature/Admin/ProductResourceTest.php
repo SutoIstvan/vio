@@ -123,6 +123,38 @@ test('an admin creates olive oil sold by volume with its food information', func
         ->and((float) $oil->nutrition['fat'])->toBe(91.6);
 });
 
+test('any product can be sold on order', function () {
+    $undoRepeaterFake = Repeater::fake();
+
+    Livewire::test(CreateProduct::class)
+        ->fillForm([
+            'name' => ['uk' => 'Пармезан'],
+            'slug' => ['uk' => 'parmezan'],
+            'type' => ProductType::Grocery,
+            'variants' => [[
+                'sku' => 'CHS-200',
+                'price' => '340',
+                'availability' => Availability::OnOrder->value,
+                'stock_qty' => 0,
+            ]],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $undoRepeaterFake();
+
+    expect(Product::sole()->variants->sole()->availability)->toBe(Availability::OnOrder);
+});
+
+test('a new pack counts its stock, so it goes on order by itself once sold out', function () {
+    $undoRepeaterFake = Repeater::fake();
+
+    Livewire::test(CreateProduct::class)
+        ->assertSchemaStateSet(['variants.0.track_stock' => true]);
+
+    $undoRepeaterFake();
+});
+
 test('only coffee can be roasted to order', function () {
     $undoRepeaterFake = Repeater::fake();
 

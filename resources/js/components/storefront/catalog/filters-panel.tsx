@@ -1,21 +1,22 @@
 import { Link, router } from '@inertiajs/react';
 import { Check, ChevronDown } from 'lucide-react';
-import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import { useTrans } from '@/hooks/use-trans';
+import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Facet, Listing } from '@/types';
+import { CategoryFilter } from './category-filter';
 
 /**
  * Filter groups as plain links: every option is a real URL built on the
  * server, so filters work without JavaScript and crawlers see the
- * landing pages (/kava-v-zernakh/efiopiia) they lead to.
+ * category and landing pages (/kava/kava-v-zernakh/efiopiia) they lead to.
  */
 export function FiltersPanel({
     listing,
     preserveState = false,
 }: {
-    listing: Pick<Listing, 'facets' | 'inStock' | 'price'>;
+    listing: Pick<Listing, 'categories' | 'facets' | 'inStock' | 'price'>;
     /** Keep the page state (an open mobile sheet) while filtering. */
     preserveState?: boolean;
 }) {
@@ -23,6 +24,8 @@ export function FiltersPanel({
 
     return (
         <div className="space-y-2">
+            <CategoryFilter categories={listing.categories} />
+
             <Link
                 href={listing.inStock.href}
                 preserveScroll
@@ -40,8 +43,8 @@ export function FiltersPanel({
             </Link>
 
             <PriceFilter
-                // Reset the inputs when the applied range changes.
-                key={`${listing.price.from}-${listing.price.to}`}
+                // Reset the thumbs when the applied range or the bounds change.
+                key={`${listing.price.min}-${listing.price.max}-${listing.price.from}-${listing.price.to}`}
                 price={listing.price}
                 preserveState={preserveState}
             />
@@ -130,9 +133,20 @@ function FacetGroup({
     );
 }
 
+/** Native range inputs as thumbs only: the track below them is drawn by hand. */
+const thumbClass = cn(
+    'pointer-events-none absolute inset-x-0 top-1/2 h-4 w-full -translate-y-1/2 appearance-none bg-transparent focus:outline-none',
+    '[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:box-border [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-background [&::-webkit-slider-thumb]:shadow-sm focus-visible:[&::-webkit-slider-thumb]:ring-4 focus-visible:[&::-webkit-slider-thumb]:ring-primary/20 active:[&::-webkit-slider-thumb]:cursor-grabbing',
+    '[&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:box-border [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:cursor-grab [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-background [&::-moz-range-thumb]:shadow-sm focus-visible:[&::-moz-range-thumb]:ring-4 focus-visible:[&::-moz-range-thumb]:ring-primary/20 active:[&::-moz-range-thumb]:cursor-grabbing [&::-moz-range-track]:bg-transparent',
+);
+
+/** Keyboard steps are applied once the arrows rest this long (ms). */
+const KEYBOARD_PAUSE = 600;
+
 /**
- * "From / to" in whole hryvnias, for any goods. The bounds of the listing
- * are the placeholders; the range is added to the current filters' URL.
+ * Two thumbs over the listing's price bounds (whole hryvnias, given the
+ * other filters), for any goods. Releasing a thumb applies the range to
+ * the current filters' URL; a thumb back at its edge drops that bound.
  */
 function PriceFilter({
     price,
@@ -142,24 +156,39 @@ function PriceFilter({
     preserveState: boolean;
 }) {
     const { t } = useTrans();
-    const id = useId();
-    const [from, setFrom] = useState(price.from?.toString() ?? '');
-    const [to, setTo] = useState(price.to?.toString() ?? '');
+    const min = price.min ?? 0;
+    const max = price.max ?? 0;
+    const [from, setFrom] = useState(clamp(price.from ?? min, min, max));
+    const [to, setTo] = useState(clamp(price.to ?? max, min, max));
+    // The latest thumbs for the release handlers, ahead of the re-render.
+    const range = useRef({ from, to });
+    const keyboardTimer = useRef<number | undefined>(undefined);
 
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
+    // Nothing to choose from: no prices, or a single one.
+    if (price.min === null || price.max === null || max <= min) {
+        return null;
+    }
+
+    const apply = () => {
+        window.clearTimeout(keyboardTimer.current);
+
+        const selectedFrom =
+            range.current.from > min ? range.current.from : null;
+        const selectedTo = range.current.to < max ? range.current.to : null;
+
+        if (selectedFrom === price.from && selectedTo === price.to) {
+            return;
+        }
+
         const [path, query = ''] = price.url.split('?');
         const params = new URLSearchParams(query);
 
-        for (const [name, value] of [
-            ['price_from', from],
-            ['price_to', to],
-        ] as const) {
-            const digits = value.replace(/\D/g, '');
+        if (selectedFrom !== null) {
+            params.set('price_from', String(selectedFrom));
+        }
 
-            if (digits !== '') {
-                params.set(name, digits);
-            }
+        if (selectedTo !== null) {
+            params.set('price_to', String(selectedTo));
         }
 
         const search = params.toString();
@@ -169,49 +198,84 @@ function PriceFilter({
         });
     };
 
+    const applyAfterPause = () => {
+        window.clearTimeout(keyboardTimer.current);
+        keyboardTimer.current = window.setTimeout(apply, KEYBOARD_PAUSE);
+    };
+
+    const percent = (value: number) => ((value - min) / (max - min)) * 100;
+    const label = t('storefront.catalog.price.label');
+
     return (
         <section className="border-b border-border/50 py-3">
             <h3 className="py-2 text-sm font-medium text-foreground">
-                {t('storefront.catalog.price.label')}
+                {label}
             </h3>
-            <form
-                onSubmit={submit}
-                className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2"
-            >
-                <label htmlFor={`${id}-from`} className="sr-only">
-                    {t('storefront.catalog.price.from')}
-                </label>
+            <div className="mt-1 flex items-center justify-between text-sm text-foreground/85">
+                <span>{formatMoney(from * 100)}</span>
+                <span>{formatMoney(to * 100)}</span>
+            </div>
+
+            <div className="relative mt-3 mb-1 h-5">
+                {/* Inset by half a thumb, so the fill meets the thumb centres. */}
+                <div className="absolute inset-x-2 top-1/2 h-1 -translate-y-1/2 rounded-full bg-border">
+                    <div
+                        className="absolute inset-y-0 rounded-full bg-primary"
+                        style={{
+                            left: `${percent(from)}%`,
+                            right: `${100 - percent(to)}%`,
+                        }}
+                    />
+                </div>
+
                 <input
-                    id={`${id}-from`}
-                    inputMode="numeric"
+                    type="range"
+                    min={min}
+                    max={max}
+                    step={1}
                     value={from}
-                    onChange={(event) => setFrom(event.target.value)}
-                    placeholder={`${t('storefront.catalog.price.from')} ${price.min ?? ''}`.trim()}
-                    className="vio-transition w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+                    aria-label={`${label} ${t('storefront.catalog.price.from')}`}
+                    aria-valuetext={formatMoney(from * 100)}
+                    onChange={(event) => {
+                        const value = Math.min(Number(event.target.value), to);
+                        range.current = { from: value, to };
+                        setFrom(value);
+                    }}
+                    onPointerUp={apply}
+                    onKeyUp={applyAfterPause}
+                    className={thumbClass}
+                    // Thumbs that meet stay movable: the upper one is on top
+                    // near the low end, the lower one near the high end.
+                    style={{ zIndex: from > min + (max - min) / 2 ? 3 : 1 }}
                 />
-                <span aria-hidden="true" className="text-muted-foreground">
-                    –
-                </span>
-                <label htmlFor={`${id}-to`} className="sr-only">
-                    {t('storefront.catalog.price.to')}
-                </label>
                 <input
-                    id={`${id}-to`}
-                    inputMode="numeric"
+                    type="range"
+                    min={min}
+                    max={max}
+                    step={1}
                     value={to}
-                    onChange={(event) => setTo(event.target.value)}
-                    placeholder={`${t('storefront.catalog.price.to')} ${price.max ?? ''}`.trim()}
-                    className="vio-transition w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+                    aria-label={`${label} ${t('storefront.catalog.price.to')}`}
+                    aria-valuetext={formatMoney(to * 100)}
+                    onChange={(event) => {
+                        const value = Math.max(
+                            Number(event.target.value),
+                            from,
+                        );
+                        range.current = { from, to: value };
+                        setTo(value);
+                    }}
+                    onPointerUp={apply}
+                    onKeyUp={applyAfterPause}
+                    className={thumbClass}
+                    style={{ zIndex: 2 }}
                 />
-                <button
-                    type="submit"
-                    className="vio-transition col-span-3 rounded-xl bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90"
-                >
-                    {t('storefront.catalog.price.apply')}
-                </button>
-            </form>
+            </div>
         </section>
     );
+}
+
+function clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), max);
 }
 
 function Checkmark({ checked }: { checked: boolean }) {

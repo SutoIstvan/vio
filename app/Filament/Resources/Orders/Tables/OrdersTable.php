@@ -4,12 +4,16 @@ namespace App\Filament\Resources\Orders\Tables;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Filament\Resources\Orders\WaybillActions;
 use App\Models\Order;
 use App\Support\Money;
+use App\Support\NovaPoshta\PrintForm;
 use App\Support\Phone;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -50,6 +54,16 @@ class OrdersTable
                 TextColumn::make('payment_status')
                     ->label('Оплата')
                     ->badge(),
+                TextColumn::make('np_city_name')
+                    ->label('Доставка')
+                    ->description(fn (Order $record): string => $record->delivery_method->getLabel())
+                    ->toggleable(),
+                TextColumn::make('ttn')
+                    ->label('ТТН')
+                    ->placeholder('—')
+                    ->searchable()
+                    ->copyable()
+                    ->description(fn (Order $record): ?string => $record->np_status_text),
             ])
             ->filters([
                 SelectFilter::make('status')
@@ -59,9 +73,22 @@ class OrdersTable
                 SelectFilter::make('payment_status')
                     ->label('Оплата')
                     ->options(PaymentStatus::class),
+                TernaryFilter::make('ttn')
+                    ->label('ТТН')
+                    ->nullable()
+                    ->trueLabel('Є ТТН')
+                    ->falseLabel('Без ТТН'),
             ])
             ->recordActions([
                 ViewAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    WaybillActions::createMany(),
+                    WaybillActions::printMany(PrintForm::Marking),
+                    WaybillActions::printMany(PrintForm::Waybill),
+                    WaybillActions::createScanSheet(),
+                ])->label('Нова пошта'),
             ]);
     }
 }

@@ -2,6 +2,7 @@ import { Deferred } from '@inertiajs/react';
 import {
     Check,
     ChevronDown,
+    Clock,
     CreditCard,
     Flame,
     Minus,
@@ -377,8 +378,9 @@ function useIsVisible(ref: RefObject<Element | null>): boolean {
 }
 
 function PriceBlock({ variant }: { variant: VariantData }) {
-    const { t } = useTrans();
+    const { t, tc } = useTrans();
     const availability = variant.availability;
+    const onOrder = variant.onOrder;
 
     return (
         <div className="mb-8">
@@ -403,7 +405,8 @@ function PriceBlock({ variant }: { variant: VariantData }) {
                     className={cn(
                         'inline-flex items-center gap-1.5',
                         availability.value === 'in_stock' && 'text-primary',
-                        availability.value === 'roast_to_order' &&
+                        (availability.value === 'roast_to_order' ||
+                            availability.value === 'on_order') &&
                             'text-amber-700',
                         availability.value === 'out_of_stock' &&
                             'text-muted-foreground',
@@ -424,6 +427,25 @@ function PriceBlock({ variant }: { variant: VariantData }) {
                     </span>
                 )}
             </div>
+
+            {onOrder !== null && (
+                <p className="mt-3 flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
+                    <Clock
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span>
+                        {onOrder.inStock !== null &&
+                            `${t('storefront.on_order.beyond_stock', { count: onOrder.inStock })} `}
+                        {tc(
+                            'storefront.on_order.ships_within',
+                            onOrder.days.max,
+                            { ...onOrder.days },
+                        )}{' '}
+                        {t('storefront.on_order.call_note')}
+                    </span>
+                </p>
+            )}
         </div>
     );
 }

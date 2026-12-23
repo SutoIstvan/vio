@@ -340,6 +340,7 @@ class Product extends Model implements Addressable, HasMedia
         $variants = $this->variants->where('is_active', true);
 
         return $variants->firstWhere('is_default', true)
+            ?? $variants->first(fn (ProductVariant $variant): bool => $variant->stockStatus()->isAvailableNow())
             ?? $variants->first(fn (ProductVariant $variant): bool => $variant->stockStatus()->isPurchasable())
             ?? $variants->first();
     }

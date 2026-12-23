@@ -1,12 +1,12 @@
-import { Award, CreditCard, Flame, Truck } from 'lucide-react';
+import { ClipboardList, CreditCard, ShoppingBasket, Truck } from 'lucide-react';
 import { useInView } from '@/hooks/use-in-view';
 import { useTrans } from '@/hooks/use-trans';
 
 const badges = [
-    { key: 'roast', icon: Flame },
+    { key: 'assortment', icon: ShoppingBasket },
     { key: 'delivery', icon: Truck },
     { key: 'payment', icon: CreditCard },
-    { key: 'specialty', icon: Award },
+    { key: 'details', icon: ClipboardList },
 ];
 
 export function TrustBadges() {

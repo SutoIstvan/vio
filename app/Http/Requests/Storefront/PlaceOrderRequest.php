@@ -3,7 +3,10 @@
 namespace App\Http\Requests\Storefront;
 
 use App\Enums\DeliveryMethod;
+use App\Enums\Locale;
 use App\Enums\PaymentMethod;
+use App\Models\NpCity;
+use App\Models\NpWarehouse;
 use App\Support\Orders\CheckoutDetails;
 use App\Support\Phone;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -37,10 +40,8 @@ class PlaceOrderRequest extends FormRequest
      */
     public function rules(): array
     {
-        $pickupPoint = array_map(
-            fn (DeliveryMethod $method): string => $method->value,
-            array_filter(DeliveryMethod::cases(), fn (DeliveryMethod $method): bool => $method->toPickupPoint()),
-        );
+        $method = DeliveryMethod::tryFrom((string) $this->input('delivery_method'));
+        $isCourier = $method === DeliveryMethod::Courier;
 
         return [
             'phone' => ['required', 'string', 'regex:/^\+380\d{9}$/'],
@@ -49,16 +50,33 @@ class PlaceOrderRequest extends FormRequest
             'middle_name' => ['nullable', 'string', 'max:50', 'regex:'.self::CYRILLIC_NAME],
             'email' => ['nullable', 'string', 'email:rfc', 'max:255'],
             'delivery_method' => ['required', Rule::enum(DeliveryMethod::class)],
-            'city' => ['required', 'string', 'max:120'],
-            'warehouse' => ['nullable', Rule::requiredIf(in_array($this->input('delivery_method'), $pickupPoint, true)), 'string', 'max:255'],
-            'street' => ['nullable', Rule::requiredIf($this->input('delivery_method') === DeliveryMethod::Courier->value), 'string', 'max:255'],
-            'house' => ['nullable', Rule::requiredIf($this->input('delivery_method') === DeliveryMethod::Courier->value), 'string', 'max:20'],
+            // Chosen from the local Nova Poshta directory (NovaPoshtaController).
+            'city_ref' => ['required', 'string', Rule::exists(NpCity::class, 'ref')->where('is_active', true)],
+            'warehouse_ref' => [
+                // A branch picked before switching to the courier doesn't matter.
+                Rule::excludeIf($isCourier),
+                'nullable',
+                Rule::requiredIf($method?->toPickupPoint() ?? false),
+                'string',
+                Rule::exists(NpWarehouse::class, 'ref')
+                    ->where('is_active', true)
+                    ->where('city_ref', (string) $this->input('city_ref'))
+                    ->where('type', $method?->warehouseType()->value ?? ''),
+            ],
+            // Picked from Nova Poshta's suggestions; typed by hand when the API is down.
+            'street_ref' => ['nullable', 'uuid'],
+            'street' => ['nullable', Rule::requiredIf($isCourier), 'string', 'max:255'],
+            'house' => ['nullable', Rule::requiredIf($isCourier), 'string', 'max:20'],
             'flat' => ['nullable', 'string', 'max:20'],
             'payment_method' => ['required', Rule::enum(PaymentMethod::class)->only(PaymentMethod::available())],
             'comment' => ['nullable', 'string', 'max:1000'],
             'do_not_call' => ['boolean'],
             // The total shown on the button: the order is refused if it changed.
             'total' => ['required', 'integer', 'min:0'],
+            // Packs on order the buyer saw: refused if more or fewer are on order now.
+            'quantity_on_order' => ['nullable', 'integer', 'min:0'],
+            // Goods in stock at once, goods on order later (a second order).
+            'ship_in_parts' => ['boolean'],
             // Repeated submits of one form place one order (CheckoutController).
             'idempotency_key' => ['required', 'uuid'],
             // Honeypot: hidden from people, filled in by bots.
@@ -78,6 +96,10 @@ class PlaceOrderRequest extends FormRequest
             'first_name.regex' => $cyrillic,
             'last_name.regex' => $cyrillic,
             'middle_name.regex' => $cyrillic,
+            'city_ref.required' => $this->message('choose_city'),
+            'city_ref.exists' => $this->message('choose_city'),
+            'warehouse_ref.required' => $this->message('choose_warehouse'),
+            'warehouse_ref.exists' => $this->message('choose_warehouse'),
         ];
     }
 
@@ -88,17 +110,30 @@ class PlaceOrderRequest extends FormRequest
     {
         $attributes = [];
 
-        foreach (['phone', 'first_name', 'last_name', 'middle_name', 'email', 'city', 'warehouse', 'street', 'house', 'flat', 'comment'] as $field) {
-            $label = __("storefront.checkout.fields.{$field}");
+        $fields = ['phone', 'first_name', 'last_name', 'middle_name', 'email', 'street', 'house', 'flat', 'comment'];
+        $labels = ['city_ref' => 'city', 'warehouse_ref' => 'warehouse', ...array_combine($fields, $fields)];
+
+        foreach ($labels as $field => $key) {
+            $label = __("storefront.checkout.fields.{$key}");
             $attributes[$field] = is_string($label) ? mb_strtolower($label) : $field;
         }
 
         return $attributes;
     }
 
-    public function details(): CheckoutDetails
+    /**
+     * Valid details, with the place names read from the directory in the
+     * language of the page, as the buyer saw them.
+     */
+    public function details(Locale $locale): CheckoutDetails
     {
         $text = fn (string $key): ?string => $this->filled($key) ? trim($this->string($key)->value()) : null;
+        $deliveryMethod = $this->enum('delivery_method', DeliveryMethod::class) ?? DeliveryMethod::Warehouse;
+        $city = NpCity::query()->findOrFail($this->string('city_ref')->value());
+        $warehouse = $deliveryMethod->toPickupPoint()
+            ? NpWarehouse::query()->findOrFail($this->string('warehouse_ref')->value())
+            : null;
+        $isCourier = $deliveryMethod === DeliveryMethod::Courier;
 
         return new CheckoutDetails(
             phone: $this->string('phone')->value(),
@@ -106,16 +141,21 @@ class PlaceOrderRequest extends FormRequest
             lastName: trim($this->string('last_name')->value()),
             middleName: $text('middle_name'),
             email: $text('email'),
-            deliveryMethod: $this->enum('delivery_method', DeliveryMethod::class) ?? DeliveryMethod::Warehouse,
-            city: trim($this->string('city')->value()),
-            warehouse: $text('warehouse'),
-            street: $text('street'),
-            house: $text('house'),
-            flat: $text('flat'),
+            deliveryMethod: $deliveryMethod,
+            cityRef: $city->ref,
+            city: $city->name($locale),
+            warehouseRef: $warehouse?->ref,
+            warehouse: $warehouse?->name($locale),
+            streetRef: $isCourier ? $text('street_ref') : null,
+            street: $isCourier ? $text('street') : null,
+            house: $isCourier ? $text('house') : null,
+            flat: $isCourier ? $text('flat') : null,
             paymentMethod: $this->enum('payment_method', PaymentMethod::class) ?? PaymentMethod::Card,
             comment: $text('comment'),
             doNotCall: $this->boolean('do_not_call'),
             expectedTotal: $this->integer('total'),
+            expectedQuantityOnOrder: $this->integer('quantity_on_order'),
+            shipInParts: $this->boolean('ship_in_parts'),
         );
     }
 

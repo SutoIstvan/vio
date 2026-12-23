@@ -13,6 +13,7 @@ use App\Models\ProductVariant;
 use App\Support\Catalog\ProductCards;
 use App\Support\Media\ResponsivePicture;
 use App\Support\Money;
+use App\Support\Orders\BackorderTime;
 use App\Support\Seo\AlternateUrls;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
 use Illuminate\Database\Eloquent\Builder;
@@ -98,6 +99,11 @@ class ProductController extends Controller
                         'value' => $variant->stockStatus()->value,
                         'label' => $variant->stockStatus()->getLabel(),
                     ],
+                    // More packs than are on the shelf come from the supplier.
+                    'onOrder' => $variant->canBeOrdered() ? [
+                        'days' => BackorderTime::days(),
+                        'inStock' => $variant->track_stock && $variant->stock_qty > 0 ? $variant->stock_qty : null,
+                    ] : null,
                 ])->values()->all(),
                 'grindOptions' => $product->type->isGrindable()
                     ? $product->grindOptions->map(fn (GrindOption $grind): array => [

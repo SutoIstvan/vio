@@ -6,16 +6,21 @@ import {
     CartTotals,
     MinOrderProgress,
 } from '@/components/storefront/cart/cart-summary';
+import { OnOrderNote } from '@/components/storefront/cart/on-order-note';
 import { useCart } from '@/components/storefront/cart-context';
+import { Combobox } from '@/components/storefront/checkout/combobox';
+import type { ComboboxOption } from '@/components/storefront/checkout/combobox';
+import { DeliveryEstimate } from '@/components/storefront/checkout/delivery-estimate';
 import { Footer } from '@/components/storefront/footer';
 import { Header } from '@/components/storefront/header';
 import { ProductImage } from '@/components/storefront/picture';
 import { useLocalizedRoute } from '@/hooks/use-localized-route';
 import { useTrans } from '@/hooks/use-trans';
 import { formatMoney, formatPhone } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import { cn, randomUuid } from '@/lib/utils';
 import { cart as cartPage } from '@/routes';
 import checkoutRoutes from '@/routes/checkout';
+import novaPoshta from '@/routes/checkout/np';
 import type { DeliveryMethod, PaymentMethod } from '@/types';
 
 type CheckoutPageProps = {
@@ -33,18 +38,29 @@ type CheckoutForm = {
     middle_name: string;
     email: string;
     delivery_method: DeliveryMethod;
-    city: string;
-    warehouse: string;
+    /** Nova Poshta refs, picked from the directory comboboxes. */
+    city_ref: string;
+    warehouse_ref: string;
+    street_ref: string;
     street: string;
     house: string;
     flat: string;
     payment_method: PaymentMethod;
+    /** Goods in stock at once, goods on order later (a second order). */
+    ship_in_parts: boolean;
     comment: string;
     do_not_call: boolean;
     idempotency_key: string;
     /** Honeypot: stays empty for people. */
     website: string;
 };
+
+/** Mirror NovaPoshtaController::cities(), warehouses() and streets(). */
+type CitiesResponse = {
+    cities: { ref: string; name: string; area: string | null }[];
+};
+type WarehousesResponse = { warehouses: { ref: string; name: string }[] };
+type StreetsResponse = { streets: { ref: string; name: string }[] };
 
 /** One-page checkout (noindex); the summary is the shared `cart` prop. */
 export default function CheckoutPage({
@@ -57,7 +73,7 @@ export default function CheckoutPage({
     const { cart } = useCart();
     const localized = useLocalizedRoute();
     // One key per visit to the page: repeated submits place one order.
-    const [idempotencyKey] = useState(() => crypto.randomUUID());
+    const [idempotencyKey] = useState(() => randomUuid());
 
     const form = useForm<CheckoutForm>({
         phone: '',
@@ -66,12 +82,14 @@ export default function CheckoutPage({
         middle_name: '',
         email: prefill.email ?? '',
         delivery_method: deliveryMethods[0],
-        city: '',
-        warehouse: '',
+        city_ref: '',
+        warehouse_ref: '',
+        street_ref: '',
         street: '',
         house: '',
         flat: '',
         payment_method: paymentMethods[0],
+        ship_in_parts: false,
         comment: '',
         do_not_call: false,
         idempotency_key: idempotencyKey,
@@ -79,13 +97,45 @@ export default function CheckoutPage({
     });
     const { data, setData, errors, processing } = form;
     const isCourier = data.delivery_method === 'np_courier';
+    // What the comboboxes show; the form keeps only the refs.
+    const [city, setCity] = useState<ComboboxOption | null>(null);
+    const [warehouse, setWarehouse] = useState<ComboboxOption | null>(null);
+    const [street, setStreet] = useState<ComboboxOption | null>(null);
+
+    const chooseCity = (option: ComboboxOption | null) => {
+        setCity(option);
+        setWarehouse(null);
+        setStreet(null);
+        setData((fields) => ({
+            ...fields,
+            city_ref: option?.value ?? '',
+            warehouse_ref: '',
+            street_ref: '',
+            street: '',
+        }));
+    };
+
+    const chooseMethod = (method: DeliveryMethod) => {
+        setWarehouse(null);
+        setData((fields) => ({
+            ...fields,
+            delivery_method: method,
+            warehouse_ref: '',
+        }));
+    };
     // Not a field: the cart itself could not be ordered (PlaceOrder).
     const cartError = (errors as Partial<Record<string, string>>).cart;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        // The total the buyer sees on the button: refused if it changed meanwhile.
-        form.transform((fields) => ({ ...fields, total: cart.total }));
+        // The total and the goods on order the buyer sees: refused if they changed meanwhile.
+        // The manager calls about goods on order anyway, so "don't call" doesn't apply.
+        form.transform((fields) => ({
+            ...fields,
+            total: cart.total,
+            quantity_on_order: cart.onOrder?.quantity ?? 0,
+            do_not_call: cart.onOrder === null && fields.do_not_call,
+        }));
         form.post(localized(checkoutRoutes.store().url), {
             preserveScroll: true,
             onError: () =>
@@ -213,36 +263,101 @@ export default function CheckoutPage({
                                         ),
                                     }))}
                                     value={data.delivery_method}
-                                    onChange={(value) =>
-                                        setData('delivery_method', value)
-                                    }
+                                    onChange={chooseMethod}
                                 />
 
                                 <div className="mt-5 grid gap-4 sm:grid-cols-6">
-                                    <Field
+                                    <Combobox<CitiesResponse>
                                         label={t(
                                             'storefront.checkout.fields.city',
                                         )}
-                                        error={errors.city}
+                                        placeholder={t(
+                                            'storefront.checkout.delivery.city_placeholder',
+                                        )}
+                                        error={errors.city_ref}
                                         className="sm:col-span-6"
-                                        autoComplete="address-level2"
-                                        value={data.city}
-                                        onChange={(value) =>
-                                            setData('city', value)
+                                        selected={city}
+                                        onSelect={chooseCity}
+                                        url={(query) =>
+                                            localized(
+                                                novaPoshta.cities({
+                                                    query: { q: query },
+                                                }),
+                                            )
+                                        }
+                                        options={(response) =>
+                                            response.cities.map((option) => ({
+                                                value: option.ref,
+                                                label: option.name,
+                                                hint: option.area,
+                                            }))
                                         }
                                     />
                                     {isCourier ? (
                                         <>
-                                            <Field
+                                            <Combobox<StreetsResponse>
+                                                // Each city has its own streets.
+                                                key={`street-${data.city_ref}`}
                                                 label={t(
                                                     'storefront.checkout.fields.street',
                                                 )}
+                                                placeholder={t(
+                                                    'storefront.checkout.delivery.street_placeholder',
+                                                )}
+                                                disabledText={
+                                                    city === null
+                                                        ? t(
+                                                              'storefront.checkout.delivery.choose_city_first',
+                                                          )
+                                                        : undefined
+                                                }
                                                 error={errors.street}
+                                                hint={
+                                                    data.street !== '' &&
+                                                    data.street_ref === ''
+                                                        ? t(
+                                                              'storefront.checkout.delivery.street_not_listed',
+                                                          )
+                                                        : undefined
+                                                }
                                                 className="sm:col-span-4"
-                                                autoComplete="address-line1"
-                                                value={data.street}
-                                                onChange={(value) =>
-                                                    setData('street', value)
+                                                minLength={2}
+                                                selected={street}
+                                                onSelect={(option) => {
+                                                    setStreet(option);
+                                                    setData((fields) => ({
+                                                        ...fields,
+                                                        street_ref:
+                                                            option?.value ?? '',
+                                                        street:
+                                                            option?.label ??
+                                                            fields.street,
+                                                    }));
+                                                }}
+                                                onType={(text) =>
+                                                    setData((fields) => ({
+                                                        ...fields,
+                                                        street_ref: '',
+                                                        street: text,
+                                                    }))
+                                                }
+                                                url={(query) =>
+                                                    localized(
+                                                        novaPoshta.streets({
+                                                            query: {
+                                                                city: data.city_ref,
+                                                                q: query,
+                                                            },
+                                                        }),
+                                                    )
+                                                }
+                                                options={(response) =>
+                                                    response.streets.map(
+                                                        (option) => ({
+                                                            value: option.ref,
+                                                            label: option.name,
+                                                        }),
+                                                    )
                                                 }
                                             />
                                             <Field
@@ -269,29 +384,107 @@ export default function CheckoutPage({
                                             />
                                         </>
                                     ) : (
-                                        <Field
+                                        <Combobox<WarehousesResponse>
+                                            // Each city and method has its own points.
+                                            key={`${data.delivery_method}-${data.city_ref}`}
                                             label={t(
                                                 'storefront.checkout.fields.warehouse',
                                             )}
-                                            error={errors.warehouse}
-                                            className="sm:col-span-6"
                                             placeholder={t(
                                                 data.delivery_method ===
                                                     'np_postomat'
                                                     ? 'storefront.checkout.delivery.postomat_placeholder'
                                                     : 'storefront.checkout.delivery.warehouse_placeholder',
                                             )}
-                                            value={data.warehouse}
-                                            onChange={(value) =>
-                                                setData('warehouse', value)
+                                            disabledText={
+                                                city === null
+                                                    ? t(
+                                                          'storefront.checkout.delivery.choose_city_first',
+                                                      )
+                                                    : undefined
+                                            }
+                                            error={errors.warehouse_ref}
+                                            className="sm:col-span-6"
+                                            selected={warehouse}
+                                            onSelect={(option) => {
+                                                setWarehouse(option);
+                                                setData(
+                                                    'warehouse_ref',
+                                                    option?.value ?? '',
+                                                );
+                                            }}
+                                            url={(query) =>
+                                                localized(
+                                                    novaPoshta.warehouses({
+                                                        query: {
+                                                            city: data.city_ref,
+                                                            method: data.delivery_method,
+                                                            q: query,
+                                                        },
+                                                    }),
+                                                )
+                                            }
+                                            options={(response) =>
+                                                response.warehouses.map(
+                                                    (option) => ({
+                                                        value: option.ref,
+                                                        label: option.name,
+                                                    }),
+                                                )
                                             }
                                         />
                                     )}
                                 </div>
-                                <p className="mt-3 text-sm text-muted-foreground">
-                                    {t('storefront.checkout.delivery.cost')}
-                                </p>
+                                <DeliveryEstimate
+                                    cityRef={data.city_ref}
+                                    method={data.delivery_method}
+                                    cartTotal={cart.total}
+                                />
                             </Section>
+
+                            {cart.onOrder?.canShipInParts && (
+                                <Section
+                                    title={t(
+                                        'storefront.checkout.shipment.title',
+                                    )}
+                                >
+                                    <ChoiceGroup
+                                        name="ship_in_parts"
+                                        columns={2}
+                                        options={[
+                                            {
+                                                value: 'together',
+                                                label: t(
+                                                    'storefront.checkout.shipment.together',
+                                                ),
+                                                hint: t(
+                                                    'storefront.checkout.shipment.together_hint',
+                                                ),
+                                            },
+                                            {
+                                                value: 'in_parts',
+                                                label: t(
+                                                    'storefront.checkout.shipment.in_parts',
+                                                ),
+                                                hint: t(
+                                                    'storefront.checkout.shipment.in_parts_hint',
+                                                ),
+                                            },
+                                        ]}
+                                        value={
+                                            data.ship_in_parts
+                                                ? 'in_parts'
+                                                : 'together'
+                                        }
+                                        onChange={(value) =>
+                                            setData(
+                                                'ship_in_parts',
+                                                value === 'in_parts',
+                                            )
+                                        }
+                                    />
+                                </Section>
+                            )}
 
                             <Section
                                 title={t('storefront.checkout.payment.title')}
@@ -320,6 +513,13 @@ export default function CheckoutPage({
                                         message={errors.payment_method}
                                     />
                                 )}
+                                {cart.onOrder !== null && (
+                                    <p className="mt-3 text-sm text-muted-foreground">
+                                        {t(
+                                            'storefront.checkout.payment.on_order_hint',
+                                        )}
+                                    </p>
+                                )}
                             </Section>
 
                             <Section>
@@ -334,20 +534,22 @@ export default function CheckoutPage({
                                         setData('comment', value)
                                     }
                                 />
-                                <label className="mt-4 flex items-center gap-3 text-sm text-foreground">
-                                    <input
-                                        type="checkbox"
-                                        checked={data.do_not_call}
-                                        onChange={(event) =>
-                                            setData(
-                                                'do_not_call',
-                                                event.target.checked,
-                                            )
-                                        }
-                                        className="h-4 w-4 accent-primary"
-                                    />
-                                    {t('storefront.checkout.do_not_call')}
-                                </label>
+                                {cart.onOrder === null && (
+                                    <label className="mt-4 flex items-center gap-3 text-sm text-foreground">
+                                        <input
+                                            type="checkbox"
+                                            checked={data.do_not_call}
+                                            onChange={(event) =>
+                                                setData(
+                                                    'do_not_call',
+                                                    event.target.checked,
+                                                )
+                                            }
+                                            className="h-4 w-4 accent-primary"
+                                        />
+                                        {t('storefront.checkout.do_not_call')}
+                                    </label>
+                                )}
 
                                 {/* Honeypot: off-screen, skipped by keyboard and screen readers. */}
                                 <input
@@ -440,6 +642,7 @@ export default function CheckoutPage({
                                                 {line.quantity} ×{' '}
                                                 {formatMoney(line.unitPrice)}
                                             </p>
+                                            <OnOrderNote line={line} />
                                             {line.problem !== null && (
                                                 <p className="text-destructive">
                                                     {t(
@@ -607,14 +810,21 @@ function ChoiceGroup<T extends string>({
     options,
     value,
     onChange,
+    columns = 3,
 }: {
     name: string;
     options: { value: T; label: string; hint?: string }[];
     value: T;
     onChange: (value: T) => void;
+    columns?: 2 | 3;
 }) {
     return (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div
+            className={cn(
+                'grid gap-3',
+                columns === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3',
+            )}
+        >
             {options.map((option) => (
                 <label
                     key={option.value}

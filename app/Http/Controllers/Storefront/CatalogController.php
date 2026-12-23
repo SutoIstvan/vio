@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\FilterLanding;
 use App\Models\Product;
+use App\Support\Catalog\CategoryNavigation;
 use App\Support\Catalog\ProductListing;
 use App\Support\Money;
 use App\Support\Seo\AlternateUrls;
@@ -42,9 +43,10 @@ class CatalogController extends Controller
             $locale,
             $baseUrl,
             $request->query(),
+            wholeCatalog: true,
         );
 
-        return $this->render($request, $listing, [
+        return $this->render($request, $listing, new CategoryNavigation($locale), [
             'heading' => __('seo.catalog.heading'),
             'title' => __('seo.catalog.title'),
             'description' => __('seo.catalog.description'),
@@ -52,7 +54,7 @@ class CatalogController extends Controller
             'seoText' => null,
         ], [
             ['label' => __('seo.catalog.heading'), 'href' => null],
-        ], $this->categoryLinks(Category::query()->whereNull('parent_id'), $locale), []);
+        ], $this->categoryLinks(Category::query()->whereNull('parent_id')->where('show_in_menu', true), $locale), []);
     }
 
     public function category(Category $category, Request $request): Response|RedirectResponse
@@ -72,7 +74,7 @@ class CatalogController extends Controller
 
         $this->alternates->set($category->localizedUrls());
 
-        return $this->render($request, $listing, $this->texts($category, $locale), [
+        return $this->render($request, $listing, new CategoryNavigation($locale, $category), $this->texts($category, $locale), [
             ...$this->categoryCrumbs($category, $locale),
             ['label' => (string) $category->translation('name', $locale), 'href' => null],
         ], $this->categoryLinks($category->children(), $locale), $this->landingLinks($category, $locale));
@@ -92,7 +94,7 @@ class CatalogController extends Controller
 
         $heading = (string) $landing->translation('h1', $locale);
 
-        return $this->render($request, $listing, [
+        return $this->render($request, $listing, new CategoryNavigation($locale, $category, isCategoryPage: false), [
             'heading' => $heading,
             'title' => $landing->translation('meta_title', $locale),
             'description' => $landing->translation('meta_description', $locale),
@@ -130,7 +132,7 @@ class CatalogController extends Controller
      * @param  list<array{label: string, href: string}>  $subcategories
      * @param  list<array{label: string, href: string}>  $landingLinks
      */
-    protected function render(Request $request, ProductListing $listing, array $texts, array $crumbs, array $subcategories, array $landingLinks): Response
+    protected function render(Request $request, ProductListing $listing, CategoryNavigation $categories, array $texts, array $crumbs, array $subcategories, array $landingLinks): Response
     {
         $locale = Locale::current();
         $page = max(1, $request->integer('page', 1));
@@ -190,6 +192,7 @@ class CatalogController extends Controller
                 'intro' => $texts['intro'],
                 // SEO texts belong to the first page only.
                 'seoText' => $page === 1 && $texts['seoText'] !== null ? RichContentRenderer::make($texts['seoText'])->toHtml() : null,
+                'categories' => $categories->toArray(),
                 'subcategories' => $subcategories,
                 'landingLinks' => $landingLinks,
                 'facets' => $listing->facets(),

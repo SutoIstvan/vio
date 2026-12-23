@@ -42,13 +42,14 @@ class CartPricing
     }
 
     /**
-     * Packs of this variant a buyer may hold in the cart.
+     * Packs of this variant a buyer may hold in the cart: goods on order
+     * are not limited by the stock.
      */
     public static function maxQuantity(ProductVariant $variant): int
     {
         $limit = (int) config('shop.cart.max_quantity');
 
-        return $variant->track_stock ? max(0, min($variant->stock_qty, $limit)) : $limit;
+        return $variant->track_stock && ! $variant->canBeOrdered() ? max(0, min($variant->stock_qty, $limit)) : $limit;
     }
 
     protected function line(CartItem $item, Locale $locale): CartLine
@@ -63,12 +64,16 @@ class CartPricing
             default => null,
         };
 
+        $quantity = min($item->quantity, max($maxQuantity, 1));
+        $isPurchasable = $problem !== CartLine::UNAVAILABLE && $problem !== CartLine::OUT_OF_STOCK;
+
         return new CartLine(
             item: $item,
-            quantity: min($item->quantity, max($maxQuantity, 1)),
+            quantity: $quantity,
             maxQuantity: $maxQuantity,
             unitPrice: $variant->price,
             problem: $problem,
+            quantityOnOrder: $isPurchasable ? $variant->packsOnOrder($quantity) : 0,
         );
     }
 }
