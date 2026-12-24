@@ -41,7 +41,10 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Transactions wait for each other from the start: a deferred one
+            // that reads first (the cache, rate limits) fails at once with
+            // "database is locked" when another request writes meanwhile.
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [

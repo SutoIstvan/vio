@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Product;
+use App\Models\ProductAttribute;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -101,6 +103,36 @@ function fakeNovaPoshta(array $answers): void
                 : ['success' => true, 'data' => $answer, 'errors' => []]);
         },
     ]);
+}
+
+/**
+ * A product sold in both languages with the given characteristics:
+ * ['flavor' => ['horikh' => 'Горіх']]. No description unless given.
+ *
+ * @param  array<string, array<string, string>>  $characteristics
+ * @param  array<string, mixed>  $attributes
+ */
+function describedProduct(string $name, array $characteristics = [], array $attributes = [], int $price = 42000): Product
+{
+    $product = Product::factory()->withRussian()->withVariant($price)->create([
+        'name' => ['uk' => $name, 'ru' => $name],
+        'short_description' => null,
+        'roast_level' => null,
+        ...$attributes,
+    ]);
+
+    foreach ($characteristics as $code => $values) {
+        $attribute = ProductAttribute::query()->firstOrCreate(['code' => $code], ['name' => ['uk' => $code, 'ru' => $code]]);
+
+        foreach ($values as $slug => $label) {
+            $value = $attribute->values()->firstOrCreate(['slug' => $slug], ['value' => ['uk' => $label, 'ru' => $label]]);
+            $product->attributeValues()->attach($value);
+        }
+    }
+
+    $product->refreshSearchText();
+
+    return $product;
 }
 
 /**

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Category;
+use App\Models\ChatVisitor;
 use App\Models\FilterLanding;
 use App\Models\Page;
 use App\Models\Product;
@@ -10,9 +11,12 @@ use App\Support\NovaPoshta\NovaPoshtaClient;
 use App\Support\Seo\AlternateUrls;
 use App\Support\Seo\HreflangTags;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -40,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureHead();
+        $this->configureRateLimits();
 
         // Short, rename-proof type names in polymorphic columns (urls.urlable_type).
         Relation::morphMap([
@@ -47,7 +52,26 @@ class AppServiceProvider extends ServiceProvider
             'category' => Category::class,
             'filter_landing' => FilterLanding::class,
             'product' => Product::class,
+            'chat_visitor' => ChatVisitor::class,
         ]);
+    }
+
+    /**
+     * Messages to the shop assistant: per visitor, and per address so that
+     * dropping the cookie doesn't help.
+     */
+    protected function configureRateLimits(): void
+    {
+        RateLimiter::for('chat', function (Request $request): array {
+            $cookie = $request->cookie((string) config('chat.visitor.cookie'));
+            $visitor = is_string($cookie) && $cookie !== '' ? $cookie : (string) $request->ip();
+
+            return [
+                Limit::perMinute((int) config('chat.limits.messages_per_minute'))->by("minute:{$visitor}"),
+                Limit::perDay((int) config('chat.limits.messages_per_day'))->by("day:{$visitor}"),
+                Limit::perDay((int) config('chat.limits.messages_per_ip_per_day'))->by("address:{$request->ip()}"),
+            ];
+        });
     }
 
     /**

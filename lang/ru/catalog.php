@@ -23,6 +23,14 @@ return [
         'dark' => 'Тёмная',
     ],
 
+    // The ends of the taste scales in words, for the assistant's search.
+    'taste_words' => [
+        'acidity' => ['low' => 'низкая кислотность, не кислый', 'high' => 'яркая кислотность, с кислинкой'],
+        'body' => ['low' => 'лёгкое тело', 'high' => 'плотное, насыщенное тело'],
+        'sweetness' => ['low' => 'почти без сладости', 'high' => 'выраженная сладость'],
+        'bitterness' => ['low' => 'без горечи, мягкий', 'high' => 'выраженная горечь, крепкий'],
+    ],
+
     'availability' => [
         'in_stock' => 'В наличии',
         'roast_to_order' => 'Обжарим под заказ',

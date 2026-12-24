@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CartProvider } from '@/components/storefront/cart-context';
+import { ChatWidget } from '@/components/storefront/chat/chat-widget';
 import { LocaleHint } from '@/components/storefront/locale-hint';
 
 /**
@@ -18,6 +19,7 @@ export default function StorefrontLayout({
             <div className="storefront-theme min-h-screen bg-background font-sans text-foreground antialiased">
                 {children}
                 <LocaleHint />
+                <ChatWidget />
             </div>
         </CartProvider>
     );

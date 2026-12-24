@@ -73,7 +73,6 @@ export function Hero() {
                                     animationFillMode: 'forwards',
                                 }}
                             >
-                                {t('storefront.home.hero.title_second')}
                             </span>
                         </h1>
                         <p

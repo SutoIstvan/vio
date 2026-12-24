@@ -7,10 +7,12 @@ use App\Enums\ProductRelationType;
 use App\Enums\ProductType;
 use App\Enums\RoastLevel;
 use App\Enums\Unit;
+use App\Jobs\EmbedProduct;
 use App\Models\Concerns\HasLocalizedFields;
 use App\Models\Concerns\HasUrls;
 use App\Models\Contracts\Addressable;
 use App\Support\Media\ResponsivePicture;
+use App\Support\Search\ProductIndexer;
 use App\Support\Search\SearchText;
 use Carbon\CarbonImmutable;
 use Database\Factories\ProductFactory;
@@ -378,6 +380,11 @@ class Product extends Model implements Addressable, HasMedia
         $this->newQuery()->whereKey($this->getKey())->update(['search_text' => $text]);
         $this->search_text = $text;
         $this->syncOriginalAttribute('search_text');
+
+        // The same changes concern the assistant's search by meaning.
+        if (ProductIndexer::isEnabled()) {
+            EmbedProduct::dispatch($this->id);
+        }
     }
 
     protected function redirectAddressesToCategory(): void

@@ -23,6 +23,14 @@ return [
         'dark' => 'Темне',
     ],
 
+    // The ends of the taste scales in words, for the assistant's search.
+    'taste_words' => [
+        'acidity' => ['low' => 'низька кислотність, не кисла', 'high' => 'яскрава кислотність, з кислинкою'],
+        'body' => ['low' => 'легке тіло', 'high' => 'щільне, насичене тіло'],
+        'sweetness' => ['low' => 'майже без солодкості', 'high' => 'виразна солодкість'],
+        'bitterness' => ['low' => 'без гіркоти, м\'яка', 'high' => 'виразна гіркота, міцна'],
+    ],
+
     'availability' => [
         'in_stock' => 'В наявності',
         'roast_to_order' => 'Обсмажимо під замовлення',

@@ -19,10 +19,14 @@ type CartContextType = {
     processing: boolean;
     addItem: (
         item: { variantId: number; grindId: number | null; quantity?: number },
+        options?: AddOptions,
+    ) => void;
+    updateQuantity: (
+        lineId: number,
+        quantity: number,
         options?: VisitOptions,
     ) => void;
-    updateQuantity: (lineId: number, quantity: number) => void;
-    removeLine: (lineId: number) => void;
+    removeLine: (lineId: number, options?: VisitOptions) => void;
     applyPromoCode: (code: string, options?: VisitOptions) => void;
     removePromoCode: () => void;
 };
@@ -31,6 +35,13 @@ type VisitOptions = {
     onSuccess?: () => void;
     /** Field errors; by default they are shown as a toast. */
     onError?: (errors: Record<string, string>) => void;
+    /** The request has ended, whatever came of it. */
+    onFinish?: () => void;
+};
+
+type AddOptions = VisitOptions & {
+    /** Show the cart drawer once the item is in the cart (the default). */
+    opensDrawer?: boolean;
 };
 
 /** Validation errors of cart requests, kept apart from the page's forms. */
@@ -65,7 +76,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
             // Quick taps on "+" must not cancel each other.
             async: true,
             onStart: () => setPending((count) => count + 1),
-            onFinish: () => setPending((count) => count - 1),
+            onFinish: () => {
+                setPending((count) => count - 1);
+                options.onFinish?.();
+            },
             onSuccess: () => options.onSuccess?.(),
             onError: (errors) => {
                 if (options.onError) {
@@ -86,7 +100,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         isOpen,
         setIsOpen,
         processing: pending > 0,
-        addItem: ({ variantId, grindId, quantity = 1 }, options = {}) =>
+        addItem: (
+            { variantId, grindId, quantity = 1 },
+            { opensDrawer = true, ...options } = {},
+        ) =>
             send(
                 'post',
                 cartRoutes.items.store().url,
@@ -98,15 +115,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
                 {
                     ...options,
                     onSuccess: () => {
-                        setIsOpen(!onCartPage);
+                        if (opensDrawer) {
+                            setIsOpen(!onCartPage);
+                        }
+
                         options.onSuccess?.();
                     },
                 },
             ),
-        updateQuantity: (lineId, quantity) =>
-            send('patch', cartRoutes.items.update(lineId).url, { quantity }),
-        removeLine: (lineId) =>
-            send('delete', cartRoutes.items.destroy(lineId).url, {}),
+        updateQuantity: (lineId, quantity, options) =>
+            send(
+                'patch',
+                cartRoutes.items.update(lineId).url,
+                { quantity },
+                options,
+            ),
+        removeLine: (lineId, options) =>
+            send('delete', cartRoutes.items.destroy(lineId).url, {}, options),
         applyPromoCode: (code, options) =>
             send('post', cartRoutes.promoCode.store().url, { code }, options),
         removePromoCode: () =>

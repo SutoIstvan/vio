@@ -4,11 +4,13 @@ use App\Http\Controllers\Storefront\CartController;
 use App\Http\Controllers\Storefront\CartItemController;
 use App\Http\Controllers\Storefront\CartPromoCodeController;
 use App\Http\Controllers\Storefront\CatalogController;
+use App\Http\Controllers\Storefront\ChatController;
 use App\Http\Controllers\Storefront\CheckoutController;
 use App\Http\Controllers\Storefront\HomeController;
 use App\Http\Controllers\Storefront\NovaPoshtaController;
 use App\Http\Controllers\Storefront\OrderConfirmationController;
 use App\Http\Controllers\Storefront\SearchController;
+use App\Http\Middleware\EnsureChatIsEnabled;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -48,6 +50,13 @@ Route::get('checkout', [CheckoutController::class, 'show'])->middleware('noindex
 // Validation errors count too: enough tries to fix a typo, too few for spam.
 Route::post('checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
 Route::get('checkout/thank-you/{order}', OrderConfirmationController::class)->middleware('noindex')->name('checkout.confirmation');
+
+// The shop assistant. A message costs money: limits are in config/chat.php.
+Route::middleware([EnsureChatIsEnabled::class, 'noindex'])->group(function () {
+    Route::get('chat', [ChatController::class, 'show'])->middleware('throttle:60,1')->name('chat');
+    Route::post('chat', [ChatController::class, 'store'])->middleware('throttle:chat')->name('chat.store');
+    Route::delete('chat', [ChatController::class, 'destroy'])->name('chat.destroy');
+});
 
 // Nova Poshta comboboxes of checkout: one request per keystroke pause.
 Route::middleware(['throttle:120,1', 'noindex'])->prefix('checkout/np')->name('checkout.np.')->group(function () {

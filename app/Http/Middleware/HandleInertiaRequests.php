@@ -64,6 +64,8 @@ class HandleInertiaRequests extends Middleware
                 app(CartPricing::class)->price(app(CurrentCart::class)->find(), $locale),
                 $locale,
             ),
+            // The shop assistant's button and panel; null while it is off.
+            'chat' => config('chat.enabled') ? ['maxLength' => (int) config('chat.limits.message_length')] : null,
             'auth' => [
                 'user' => $request->user(),
             ],

@@ -33,5 +33,11 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Tests never call the real AI services: they use fakes. -->
+        <env name="OPENAI_API_KEY" value="" force="true"/>
+        <env name="VOYAGE_AI_KEY" value="" force="true"/>
+        <env name="CHAT_ENABLED" value="true" force="true"/>
+        <env name="CHAT_MODEL" value="gpt-6-luna" force="true"/>
+        <env name="CHAT_DAILY_BUDGET" value="3" force="true"/>
     </php>
 </phpunit>

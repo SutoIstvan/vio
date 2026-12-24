@@ -21,6 +21,8 @@ declare module '@inertiajs/core' {
             navigation: Navigation;
             /** The visitor's cart, priced on every response. */
             cart: Cart;
+            /** Settings of the shop assistant; null while it is off. */
+            chat: { maxLength: number } | null;
             auth: Auth;
             sidebarOpen: boolean;
             [key: string]: unknown;

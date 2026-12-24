@@ -26,19 +26,7 @@ class CartService
      */
     public function add(Cart $cart, ProductVariant $variant, ?int $grindId, int $quantity, Locale $locale): CartItem
     {
-        $variant->loadMissing('product.grindOptions');
-
-        if (! $variant->is_active || ! $variant->product->isPublishedIn($locale)) {
-            throw ValidationException::withMessages(['variant_id' => __('storefront.cart.errors.unavailable')]);
-        }
-
-        $maxQuantity = CartPricing::maxQuantity($variant);
-
-        if (! $variant->stockStatus()->isPurchasable() || $maxQuantity === 0) {
-            throw ValidationException::withMessages(['variant_id' => __('storefront.cart.errors.out_of_stock')]);
-        }
-
-        $grind = $this->grind($variant, $grindId);
+        $grind = $this->check($variant, $grindId, $locale);
 
         /** @var CartItem $item */
         $item = $cart->items()->firstOrNew([
@@ -46,11 +34,33 @@ class CartService
             'grind_option_id' => $grind?->id,
         ], ['quantity' => 0]);
 
-        $item->quantity = min($item->quantity + $quantity, $maxQuantity);
+        $item->quantity = min($item->quantity + $quantity, CartPricing::maxQuantity($variant));
         $item->save();
         $this->touch($cart, $locale);
 
         return $item;
+    }
+
+    /**
+     * Whether a pack may be sold in this grind now; nothing is saved.
+     *
+     * @return GrindOption|null The chosen grind, for coffee sold in grinds.
+     *
+     * @throws ValidationException
+     */
+    public function check(ProductVariant $variant, ?int $grindId, Locale $locale): ?GrindOption
+    {
+        $variant->loadMissing('product.grindOptions');
+
+        if (! $variant->is_active || ! $variant->product->isPublishedIn($locale)) {
+            throw ValidationException::withMessages(['variant_id' => __('storefront.cart.errors.unavailable')]);
+        }
+
+        if (! $variant->stockStatus()->isPurchasable() || CartPricing::maxQuantity($variant) === 0) {
+            throw ValidationException::withMessages(['variant_id' => __('storefront.cart.errors.out_of_stock')]);
+        }
+
+        return $this->grind($variant, $grindId);
     }
 
     /**

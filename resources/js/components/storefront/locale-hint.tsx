@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useState, useSyncExternalStore } from 'react';
 import { useTrans } from '@/hooks/use-trans';
 import { dismissLocaleHint, suggestedLocale } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
 const subscribe = () => () => {};
 
@@ -14,7 +15,8 @@ const subscribe = () => () => {};
  * same for every visitor (and for Googlebot) and hydration never mismatches.
  */
 export function LocaleHint() {
-    const { localeUrls } = usePage().props;
+    const { component, props } = usePage();
+    const { localeUrls } = props;
     const { t, locale } = useTrans();
     const [isDismissed, setIsDismissed] = useState(false);
     const suggested = useSyncExternalStore(
@@ -35,7 +37,13 @@ export function LocaleHint() {
     return (
         <aside
             aria-label={t('storefront.language.hint.label')}
-            className="animate-scale-fade-in vio-shadow fixed inset-x-4 bottom-4 z-50 mx-auto max-w-sm rounded-lg border border-border bg-popover p-5 sm:right-6 sm:bottom-6 sm:left-auto sm:mx-0"
+            className={cn(
+                // On phones above the chat button.
+                'animate-scale-fade-in vio-shadow fixed inset-x-4 bottom-22 z-50 mx-auto max-w-sm rounded-lg border border-border bg-popover p-5 sm:right-auto sm:bottom-6 sm:left-6 sm:mx-0',
+                // Product pages have a buy bar below the button.
+                component === 'storefront/product' &&
+                    'max-lg:bottom-24 max-sm:bottom-42',
+            )}
         >
             <p lang={suggested} className="font-serif text-lg text-foreground">
                 {t('storefront.language.hint.question')}
